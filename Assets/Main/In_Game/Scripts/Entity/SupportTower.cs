@@ -112,6 +112,14 @@ public class SupportTower : MonoBehaviour
     }
 
     // "근처 몹 이동 둔화 15%" → 0.15 (첫 번째 % 숫자)
+    // v194 포탑 강화(TurretUpgrade): 범위·효과 배율
+    public void BoostUpgrade(float rangeMul, float effectMul)
+    {
+        range *= Mathf.Max(0.1f, rangeMul);
+        EffectivePercent = Mathf.Clamp(EffectivePercent * effectMul, 0f, 0.9f);
+        EffectiveHeal *= effectMul;
+    }
+
     public static float ParsePercent(string text)
     {
         if (string.IsNullOrEmpty(text)) return 0f;

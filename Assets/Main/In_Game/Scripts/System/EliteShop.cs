@@ -225,12 +225,16 @@ public class EliteShop : MonoBehaviour
             {
                 GameObject p = tb.GetTowerPrefab(i);
                 if (p == null || !RunProgress.IsTurretUnlocked(p.name)) continue;
-                if (!TurretUpgrade.Specs.TryGetValue(p.name, out TurretUpgrade.Spec s) || TurretUpgrade.IsUnlocked(s.code)) continue;
-                var it = new Item { kind = Kind.TurretUpgrade, turretCode = s.code, category = "포탑 강화", verb = "해금", title = s.title };
-                it.desc = $"포신 {s.barrelScale:0.#}배 · 공격력 ×{s.damageMul:0.#} · 연사 ×{s.fireRateMul:0.#} · 사거리 ×{s.rangeMul:0.#} · 체력 ×{s.hpMul:0.#}\n지은 포탑을 골라 E (지을 때 값의 {s.costRatio * 100f:0}%)";
-                it.icon = Resources.Load<Sprite>($"Image/TurretIcons/{p.name}");
-                it.price = Jobs.ShopPrice(priceUpgradeModern);
-                pool.Add(it);
+                // v194 포탑마다 강화 시안 A/B. 한 쪽을 해금하면 다른 쪽은 그 판에서 안 나옴
+                if (TurretUpgrade.AnyUnlocked(p.name)) continue;
+                foreach (TurretUpgrade.Spec s in TurretUpgrade.VariantsOf(p.name))
+                {
+                    var it = new Item { kind = Kind.TurretUpgrade, turretCode = s.code, category = "포탑 강화", verb = "해금", title = s.title };
+                    it.desc = $"{s.desc}\n지은 포탑을 골라 E (지을 때 값의 {s.costRatio * 100f:0}%) · A/B 중 하나만";
+                    it.icon = Resources.Load<Sprite>($"Image/TurretIcons/{p.name}");
+                    it.price = Jobs.ShopPrice(priceUpgradeModern);
+                    pool.Add(it);
+                }
             }
 
         PlayerWeaponManager pw = Weapons();
@@ -337,7 +341,7 @@ public class EliteShop : MonoBehaviour
         switch (it.kind)
         {
             case Kind.NewTurret: return !RunProgress.IsTurretUnlocked(it.turretCode);
-            case Kind.TurretUpgrade: return !TurretUpgrade.IsUnlocked(it.turretCode);
+            case Kind.TurretUpgrade: return TurretUpgrade.Specs.TryGetValue(it.turretCode, out TurretUpgrade.Spec us) && !TurretUpgrade.AnyUnlocked(us.baseCode);
             case Kind.Bodyguard: return pw != null && global::Bodyguard.CountFor(pw.transform) < global::Bodyguard.MaxCount;
             case Kind.WeaponUpgrade: return pw != null && pw.Owns(it.weaponFrom);
             default:

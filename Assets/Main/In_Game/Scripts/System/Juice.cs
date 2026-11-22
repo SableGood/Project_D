@@ -22,15 +22,6 @@ public class Juice : MonoBehaviour
     [Tooltip("같은 대상에게 이 시간 안에 들어온 피해는 한 숫자로 합침 (산탄총 등)")]
     public float mergeWindow = 0.08f;
 
-    [Header("명중 멈춤 (실제 시간, 초)")]
-    public float hitStopHit = 0.012f;
-    public float hitStopCrit = 0.03f;
-    public float hitStopKill = 0.045f;
-    public float hitStopHeavyKill = 0.09f;
-    [Tooltip("멈춤 사이 최소 간격 (연사 무기가 계속 멈추지 않게)")]
-    public float hitStopCooldown = 0.12f;
-    [Range(0f, 0.5f)] public float hitStopTimeScale = 0.05f;
-
     [Header("화면 흔들림 (세기 미터, 시간 초)")]
     public Vector2 shakeHit = new Vector2(0.015f, 0.06f);
     public Vector2 shakeCrit = new Vector2(0.04f, 0.1f);
@@ -69,8 +60,7 @@ public class Juice : MonoBehaviour
         bool crit = Health.LastHitCrit;
         if (damageNumbers) ShowNumber(h, amount, crit, Health.DotTick);
         if (Health.DotTick || !IsPlayer(attacker) || h.IsDead || h.CurrentHealth <= 0f) return; // 처치는 OnMobKilled에서
-        if (crit) { HitStop(hitStopCrit); Shake(shakeCrit); }
-        else { HitStop(hitStopHit); Shake(shakeHit); }
+        Shake(crit ? shakeCrit : shakeHit);   // v196 명중 멈춤(게임 시간 정지) 제거 — 멀티에서 시간을 멈출 수 없음
     }
 
     // MobAI가 죽을 때 호출
@@ -79,34 +69,12 @@ public class Juice : MonoBehaviour
         Juice j = Instance;
         if (j == null) return;
         bool byPlayer = IsPlayer(attacker);
-        if (heavy) { j.HitStop(j.hitStopHeavyKill, true); j.Shake(j.shakeHeavyKill); }
-        else if (byPlayer) { j.HitStop(j.hitStopKill, true); j.Shake(j.shakeKill); }
+        if (heavy) j.Shake(j.shakeHeavyKill);
+        else if (byPlayer) j.Shake(j.shakeKill);
     }
 
     private static void ShakeStatic(Vector2 s) { CameraController.Shake(s.x, s.y); }
     private void Shake(Vector2 s) { ShakeStatic(s); }
-
-    // ===== 명중 멈춤 =====
-    private float lastStopReal = -999f;
-    private bool stopping;
-    private void HitStop(float seconds, bool force = false)
-    {
-        if (seconds <= 0f || stopping) return;
-        if (Time.timeScale < 0.99f) return; // 일시정지·선택창 중에는 안 함
-        if (!force && Time.unscaledTime - lastStopReal < hitStopCooldown) return;
-        lastStopReal = Time.unscaledTime;
-        StartCoroutine(StopRoutine(seconds));
-    }
-
-    private IEnumerator StopRoutine(float seconds)
-    {
-        stopping = true;
-        float ts = Mathf.Max(0.001f, hitStopTimeScale);
-        Time.timeScale = ts;
-        yield return new WaitForSecondsRealtime(seconds);
-        if (Mathf.Approximately(Time.timeScale, ts)) Time.timeScale = 1f; // 그 사이 일시정지되었으면 건드리지 않음
-        stopping = false;
-    }
 
     // ===== 피해 숫자 =====
     private class Num { public Text text; public Outline outline; public Health target; public Vector3 world; public float born; public float value; public bool crit; public Vector2 jitter; public float baseA; }

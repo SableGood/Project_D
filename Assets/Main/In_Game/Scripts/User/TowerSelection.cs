@@ -227,7 +227,8 @@ public class TowerSelection : MonoBehaviour
         if (!TurretUpgrade.IsUnlocked(s.code)) return "<color=#7A7A7A>[E] 업그레이드 (엘리트 상점에서 해금)</color>";
         int cost = UpgradeCost(t, s);
         bool ok = GoldManager.Instance == null || GoldManager.Instance.CanAfford(cost);
-        return ok ? $"<color=#C6E7A7>[E] 강화 -{cost} G</color>" : $"<color=#C86A5A>[E] 강화 -{cost} G (골드 부족)</color>";
+        string head = ok ? $"<color=#C6E7A7>[E] {s.title} -{cost} G</color>" : $"<color=#C86A5A>[E] {s.title} -{cost} G (골드 부족)</color>";
+        return head + $"\n<color=#BFBFBF>{TurretUpgrade.PreviewLine(t, s)}</color>";   // v198 강화 전후 비교
     }
 
     private void TryUpgrade(GameObject t)

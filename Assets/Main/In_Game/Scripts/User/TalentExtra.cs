@@ -52,10 +52,11 @@ public class TalentExtra : MonoBehaviour
     public static float ConsumeShot(out bool forceCrit)
     {
         forceCrit = false;
-        if (I == null) return 1f;
+        if (I == null) return TalentLab.ConsumeShot();
         float m = 1f;
         if (I.pendingRollCrit) { forceCrit = true; I.pendingRollCrit = false; }
         if (I.pendingSwapBonus) { m *= 1f + I.swapBonus / 100f; I.pendingSwapBonus = false; }
+        m *= TalentLab.ConsumeShot(); // v191 실험 재능
         return m;
     }
 

@@ -1,7 +1,8 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 // 직업 효과 (JobData의 직업을 실제 수치로). 고른 직업 = GameManager.SelectedJob
 //  (v135 시트 '직업' 탭 수정 반영)
+//  (v193 밸런스: 공돌이 포탑 공격력 +15%, 헬스 +60%, 백수 50~250, 사업가 상점 +10%, 학생 -20%, 졷 윅 체력 -10%)
 //  J01 공돌이     : 포탑 설치·강화 비용 -30% (포탑 관련만, 엘리트 상점은 할인 없음). 무기로 직접 공격 불가 (스킬은 가능)
 //  J02 헬스 중독자 : 최대 체력 +50%, 포탑 1개만 설치 (판매는 가능, 70% 환불)
 //  J03 돈 많은 백수: 웨이브가 끝날 때마다 0~200 골드 무작위 (전용 재능은 아직 없음)
@@ -25,13 +26,15 @@ public static class Jobs
     }
     public static bool Is(string code) => Code == code;
 
-    public static float TurretCostMul => Is(Engineer) ? 0.7f : Is(Student) ? 0.9f : 1f;
-    public static float ShopPriceMul => Is(Student) ? 0.9f : 1f;
+    // v193 직업 밸런스: 학생 할인 -20%, 사업가는 엘리트 상점 +10% (돈으로 패는 대신 비싸게 삼)
+    public static float TurretCostMul => Is(Engineer) ? 0.7f : Is(Student) ? 0.8f : 1f;
+    public static float ShopPriceMul => Is(Student) ? 0.8f : Is(Business) ? 1.1f : 1f;
+    public static float TurretDamageMul => Is(Engineer) ? 1.15f : 1f;   // v193 공돌이: 포탑 공격력 +15%
     public static float GoldGainMul => Is(Student) ? 0.9f : 1f;
-    public static float MaxHpMul => Is(Gym) ? 1.5f : 1f;
+    public static float MaxHpMul => Is(Gym) ? 1.6f : Is(Wick) ? 0.9f : 1f;   // v193 헬스 +60%, 졷 윅 -10%
     public static int TurretLimit => Is(Gym) ? 1 : int.MaxValue;
-    public const int RichBonusMax = 200;
-    public static int WaveBonusGold => Is(Rich) ? Random.Range(0, RichBonusMax + 1) : 0; // 부를 때마다 새로 뽑음
+    public const int RichBonusMin = 50, RichBonusMax = 250;   // v193 0~200 → 50~250
+    public static int WaveBonusGold => Is(Rich) ? Random.Range(RichBonusMin, RichBonusMax + 1) : 0; // 부를 때마다 새로 뽑음
     public static float MoveSpeedMul => 1f;
     public static int WeaponSlots => Is(Wick) ? 3 : 2;
     public static float ReloadTimeMul => Is(Wick) ? 0.8f : 1f;

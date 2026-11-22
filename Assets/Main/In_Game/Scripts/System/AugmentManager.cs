@@ -526,14 +526,34 @@ public class AugmentManager : MonoBehaviour
     }
 
     // 선행 재능: 'A036/A040' 처럼 여러 개를 적으면 그중 하나만 있어도 됨
+    // v191 조건 추가: '+'로 이으면 모두 만족해야 함. W8 = 8번째 웨이브부터, N4 = 재능 4개 이상 보유
+    //  예) 'W6' (6웨이브부터), 'C01+N3' (관통이 미덕 + 재능 3개 이상)
     private static bool HasAnyPrerequisite(PlayerAugments pa, string prerequisite)
     {
-        foreach (string c in prerequisite.Split('/', '|', ','))
+        foreach (string part in prerequisite.Split('+'))
         {
-            string code = c.Trim();
-            if (code.Length > 0 && pa.StackOf(code) > 0) return true;
+            if (part.Trim().Length == 0) continue;
+            bool ok = false;
+            foreach (string c in part.Split('/', '|', ','))
+            {
+                string code = c.Trim();
+                if (code.Length == 0) continue;
+                if (TryCondition(pa, code, out bool met)) { if (met) { ok = true; break; } continue; }
+                if (pa.StackOf(code) > 0) { ok = true; break; }
+            }
+            if (!ok) return false;
         }
-        return false;
+        return true;
+    }
+
+    // W숫자 / N숫자 조건 (재능 코드가 아니면 true 반환)
+    private static bool TryCondition(PlayerAugments pa, string token, out bool met)
+    {
+        met = false;
+        if (token.Length < 2 || (token[0] != 'W' && token[0] != 'N') || !int.TryParse(token.Substring(1), out int n)) return false;
+        if (token[0] == 'W') met = WaveManager.TotalWave >= n;
+        else met = pa != null && pa.Acquired.Count >= n;
+        return true;
     }
 
     private AugmentData WeightedPick(List<AugmentData> pool)
@@ -836,13 +856,22 @@ public class AugmentManager : MonoBehaviour
 
     private static string PrerequisiteNames(string prerequisite)
     {
-        var names = new List<string>();
-        foreach (string c in prerequisite.Split('/', '|', ','))
+        var parts = new List<string>();
+        foreach (string part in prerequisite.Split('+'))
         {
-            AugmentData p = AugmentDatabase.Get(c.Trim());
-            if (p != null) names.Add(p.name);
+            var names = new List<string>();
+            foreach (string c in part.Split('/', '|', ','))
+            {
+                string code = c.Trim();
+                if (code.Length < 2) continue;
+                if ((code[0] == 'W' || code[0] == 'N') && int.TryParse(code.Substring(1), out int n))
+                { names.Add(code[0] == 'W' ? $"{n}번째 웨이브부터" : $"재능 {n}개 이상 보유"); continue; }
+                AugmentData p = AugmentDatabase.Get(code);
+                if (p != null) names.Add(p.name);
+            }
+            if (names.Count > 0) parts.Add(string.Join(" 또는 ", names));
         }
-        return names.Count > 0 ? string.Join(" 또는 ", names) : prerequisite;
+        return parts.Count > 0 ? string.Join(" + ", parts) : prerequisite;
     }
 
     // 목록에 쓰는 한 줄 설명: 설명의 첫 문장

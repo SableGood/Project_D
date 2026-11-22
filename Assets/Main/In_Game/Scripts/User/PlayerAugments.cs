@@ -26,7 +26,7 @@ public class PlayerAugments : MonoBehaviour
         BlockTrap, SemiBoost, PowerUp, Rooted, BoomUp, GiveWeaponFx,
         PlayerSkills.Cloak, PlayerSkills.HeGrenade, PlayerSkills.FragGrenade
     };
-    public static bool IsKnownEffect(string effect) => !string.IsNullOrEmpty(effect) && (Known.Contains(effect.Trim()) || TalentEffects.IsKnown(effect.Trim()) || TalentExtra.IsKnown(effect.Trim()));
+    public static bool IsKnownEffect(string effect) => !string.IsNullOrEmpty(effect) && (Known.Contains(effect.Trim()) || TalentEffects.IsKnown(effect.Trim()) || TalentExtra.IsKnown(effect.Trim()) || TalentLab.IsKnown(effect.Trim()));
 
     // ===== 다른 스크립트가 읽는 값 (재능이 없으면 기본값) =====
     public static float DamageMul => (Instance != null ? 1f + (Instance.dmgPct + Instance.bonusDmgPct + Instance.NoHitPct) / 100f : 1f) * Jobs.DamageMul * TalentEffects.DamageMul; // 사업가: 보유 골드 비례, 유리 대포·포탑 옆이 명당
@@ -39,7 +39,7 @@ public class PlayerAugments : MonoBehaviour
     public static float MoveSpeedMul => Instance == null ? Jobs.MoveSpeedMul : Instance.rooted ? 0f : Mathf.Max(0.2f, 1f + (Instance.movePct + Instance.NoHitPct) / 100f) * Jobs.MoveSpeedMul * TalentEffects.MoveMul; // 아드레날린
     public static bool AutoReload => Instance != null && Instance.autoReload;
     // 포탑 (뿌리 박기)
-    public static float TurretDamageMul => (Instance != null ? 1f + Instance.turretDmgPct / 100f : 1f) * Jobs.DamageMul;
+    public static float TurretDamageMul => (Instance != null ? 1f + Instance.turretDmgPct / 100f : 1f) * Jobs.DamageMul * Jobs.TurretDamageMul;
     public static float TurretFireRateMul => Instance != null ? 1f + Instance.turretRatePct / 100f : 1f;
     // 위력증가 배율 (스킬 피해에도 곱함)
     public static float Power => Instance != null ? Instance.power : 1f;
@@ -112,6 +112,7 @@ public class PlayerAugments : MonoBehaviour
         if (skills == null) skills = gameObject.AddComponent<PlayerSkills>();
         if (GetComponent<TalentEffects>() == null) gameObject.AddComponent<TalentEffects>(); // v98 새 재능들
         if (GetComponent<TalentExtra>() == null) gameObject.AddComponent<TalentExtra>();     // v125 새 재능들
+        if (GetComponent<TalentLab>() == null) gameObject.AddComponent<TalentLab>();         // v191 실험 재능들
     }
 
     void OnEnable() { Health.AnyDamagedBy += OnAnyDamaged; if (health != null) health.BeforeDeath = TryRevive; }

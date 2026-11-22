@@ -71,13 +71,13 @@ public class TalentEffects : MonoBehaviour
     public static float CoinLife => 20f;
     private static bool AdrActive => I != null && Time.time < I.adrUntil;
     public static float MoveMul => AdrActive ? 1f + I.adrMove / 100f : 1f;
-    public static float FireRateMul => AdrActive ? 1f + I.adrRate / 100f : 1f;
+    public static float FireRateMul => (AdrActive ? 1f + I.adrRate / 100f : 1f) * TalentLab.FireRateMul;
     public static float DamageMul
     {
         get
         {
             if (I == null) return 1f;
-            float m = 1f + I.glassDmg / 100f;
+            float m = (1f + I.glassDmg / 100f) * TalentLab.DamageMul;
             if (I.buddyPct > 0f && I.NearTower(I.transform.position)) m *= 1f + I.buddyPct / 100f;
             return m;
         }
@@ -359,6 +359,19 @@ public class TalentEffects : MonoBehaviour
         if (next == null) return;
         Line(from.transform.position + Vector3.up * 0.8f, next.transform.position + Vector3.up * 0.8f, new Color(1f, 0.95f, 0.7f), 0.08f, false);
         DealTalentDamage(next, dmg);
+    }
+
+    // v191 다른 재능(TalentLab)이 쓰는 번개·폭발
+    public static void LightningFrom(Health from, float dmg, int count)
+    {
+        if (I == null || from == null) return;
+        int keep = I.chainCount; I.chainCount = Mathf.Max(1, count);
+        I.ChainLightning(from, dmg);
+        I.chainCount = keep;
+    }
+    public static void BlastAt(Vector3 c, float radius, float dmg)
+    {
+        if (I != null) I.StartCoroutine(I.Blast(c, radius, dmg, 0f));
     }
 
     // ===== 번개 =====

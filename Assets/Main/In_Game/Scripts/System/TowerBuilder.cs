@@ -10,7 +10,7 @@ public class TowerBuilder : MonoBehaviour
     [Tooltip("순서대로 TR010 ~ TR050 타워의 미리보기용 프리팹을 넣으세요.")]
     public GameObject[] previewPrefabs;
     public float gridSize = 2.0f;   // v172부터 쓰지 않음: 1m 타일(BuildGrid) 위에 포탑 2×2칸
-    public const int TurretTiles = 2;
+    public const int TurretTiles = 3;   // v199 2×2 → 3×3 (하부 몸체만 커지고 머리는 그대로 → 회전 반경이 서로 겹치지 않음)
     public static TowerBuilder Instance { get; private set; }
     private readonly List<Vector2Int> footTiles = new List<Vector2Int>();
     private readonly List<Vector2Int> placeTiles = new List<Vector2Int>();
@@ -296,7 +296,7 @@ public class TowerBuilder : MonoBehaviour
         if (instantiatedPreviews[currentTowerIndex] == null)
         {
             instantiatedPreviews[currentTowerIndex] = Instantiate(previewPrefabs[currentTowerIndex]);
-            TowerBaseShrink.Apply(instantiatedPreviews[currentTowerIndex]);   // v190 하부 95%
+            TowerBaseShrink.Apply(instantiatedPreviews[currentTowerIndex]);   // v199 하부 3×3칸 크기
             MakePreviewOnly(instantiatedPreviews[currentTowerIndex]);
         }
 
@@ -455,7 +455,7 @@ public class TowerBuilder : MonoBehaviour
         // ★ 포탑 머리 위 상태 표시 (이름 + 체력)
         TowerStatusBar.Attach(tower, towerData);
         // ★ 3D 외곽선이 모서리에서 끊기지 않도록 부드러운 노멀 준비 (같은 메쉬는 1회만 계산)
-        TowerBaseShrink.Apply(tower);   // v190 하부 몸체 가로·세로 95%
+        TowerBaseShrink.Apply(tower);   // v199 하부 몸체를 3×3칸에 맞게
         OutlineNormals.Bake(tower);
         // ★ v126 TR 시리즈 긴급 전개: 하부 → 링 → 상부 순서로 하늘에서 떨어져 결합 (그동안 무적·작동 정지)
         TowerDrop.Play(tower);

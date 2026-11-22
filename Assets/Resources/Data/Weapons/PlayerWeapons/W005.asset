@@ -22,7 +22,7 @@ MonoBehaviour:
   fireMode: Hitscan
   fireMechanism: Auto
   range: 18
-  damage: 10
+  damage: 11
   reloadTime: 4
   maxAmmo: 70
   fireRate: 9

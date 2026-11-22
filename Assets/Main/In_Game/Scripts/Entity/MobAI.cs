@@ -205,6 +205,7 @@ public class MobAI : MonoBehaviour
     // 풀에서 꺼내질 때마다 호출 → 스탯/상태 초기화
     void OnEnable()
     {
+        EliteBossPatterns.AttachIfNeeded(this); // v192 엘리트·보스 기술
         if (myData != null)
         {
             if (health != null)

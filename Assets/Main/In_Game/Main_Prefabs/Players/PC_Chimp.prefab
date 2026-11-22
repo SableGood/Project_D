@@ -139,6 +139,7 @@ MonoBehaviour:
   anchorAtFeet: 1
   snapFeetToGround: 1
   bobOffset: 0
+  blobScale: 1
 --- !u!1 &4451365538411479128
 GameObject:
   m_ObjectHideFlags: 0
