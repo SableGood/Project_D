@@ -117,6 +117,17 @@ public class TowerBuilder : MonoBehaviour
         return Jobs.TurretPrice(Mathf.RoundToInt(baseCost * TowerPriceMul)); // v173 전체 +30% → 직업 할인 (공돌이 -30%, 학생 -10%)
     }
 
+    // v200 포탑 코드(TR010 등)의 지금 건설 값 (테크 트리 강화 비용의 기준). 슬롯에 없으면 기본값
+    public int BuildPriceOf(string code)
+    {
+        for (int i = 0; i < SlotCount; i++)
+        {
+            GameObject p = GetTowerPrefab(i);
+            if (p != null && p.name == code) return GetTowerCost(i);
+        }
+        return Jobs.TurretPrice(Mathf.RoundToInt(defaultTowerCost * TowerPriceMul));
+    }
+
     // ===== 포탑 판매 (X: 마우스가 가리키는 포탑, 낸 값의 70% 돌려받음) =====
     public const float SellRefund = 0.7f;
     private readonly Dictionary<GameObject, int> paidCost = new Dictionary<GameObject, int>();
@@ -160,6 +171,7 @@ public class TowerBuilder : MonoBehaviour
     }
 
     private readonly Dictionary<GameObject, Renderer[]> towerRenderers = new Dictionary<GameObject, Renderer[]>();
+    public void RefreshBounds(GameObject t) { if (t != null) towerRenderers.Remove(t); }   // v200 강화로 모양이 바뀌면 다시 모음
     private bool TowerBounds(GameObject t, out Bounds b)
     {
         b = default;

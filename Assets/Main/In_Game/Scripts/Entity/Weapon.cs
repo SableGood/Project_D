@@ -77,6 +77,8 @@ public class Weapon : MonoBehaviour
 
     // 플레이어 무기가 한 번 발사할 때마다 (반동·탄피 연출용, PlayerWeaponManager가 구독)
     public event System.Action<Weapon> Fired;
+    // v200 플레이어가 아닌 무기(포탑·몹)가 한 번 발사할 때마다 (포탑 테크 트리 기믹: 관통·연발·다중 표적)
+    public event System.Action<Weapon> ShotFired;
     // 마지막 발사 방향 (수평 기준이 아닌 실제 방향)
     public Vector3 LastFireDirection { get; private set; } = Vector3.forward;
     // 총기인지 (탄창이 있는 무기 = 총. 근접무기는 반동·탄피·착탄 없음)
@@ -97,9 +99,12 @@ public class Weapon : MonoBehaviour
 
     // 재능이 반영된 실제 값 (플레이어 무기 + '뿌리 박기'의 포탑 무기. 몹 무기는 그대로)
     public float ReloadTime => playerWepData != null ? playerWepData.reloadTime * PlayerAugments.ReloadTimeMul * Jobs.ReloadTimeMul : 0f; // v135 졷 윅 -20%
-    public float EffectiveCooldown => playerWepData != null
+    public float EffectiveCooldown => (playerWepData != null
         ? attackCooldown / (PlayerAugments.FireRateMul * PlayerAugments.WeaponFireRateMul(playerWepData))
-        : IsTurretWeapon ? attackCooldown / (PlayerAugments.TurretFireRateMul * TalentEffects.TurretRateMul) : attackCooldown;
+        : IsTurretWeapon ? attackCooldown / (PlayerAugments.TurretFireRateMul * TalentEffects.TurretRateMul) : attackCooldown) / AuraRate;
+    // v200 주변 지원 포탑이 거는 연사 버프 (잠깐씩 다시 걸어 줌. 범위를 벗어나면 곧 풀림)
+    [System.NonSerialized] public float auraRateMul = 1f, auraRateUntil;
+    public float AuraRate => Time.time < auraRateUntil ? Mathf.Max(0.1f, auraRateMul) : 1f;
     public float EffectiveDamage => playerWepData != null ? attackDamage * PlayerAugments.DamageMul * PlayerAugments.WeaponDamageMul(playerWepData)
         : IsTurretWeapon ? attackDamage * PlayerAugments.TurretDamageMul * TalentEffects.TurretNearMul(transform) : attackDamage;
 
@@ -161,6 +166,21 @@ public class Weapon : MonoBehaviour
     private float knockbackDistance = 0f;   // 명중 시 넉백 거리
     private float armorPenetration = 0f;    // 방어구 무시 (방어력에서 이만큼 빼고 계산)
     public void SetArmorPenetration(float v) => armorPenetration = Mathf.Max(0f, v); // 포탑(저격) 등
+    public float ArmorPenetration => armorPenetration;
+    // v200 포탑 테크 트리: 한 번에 여러 발(산탄)·퍼짐·넉백. 풀로 돌아갈 때 (1, 0, 0)으로 되돌림
+    public void SetShotPattern(int pellets, float spread, float knockback)
+    {
+        pelletCount = Mathf.Max(1, pellets); spreadAngle = Mathf.Max(0f, spread); knockbackDistance = Mathf.Max(0f, knockback);
+    }
+    // v200 보급소 포탑: 재장전을 바로 끝냄
+    public void FinishReloadNow()
+    {
+        if (!isReloading || playerWepData == null) return;
+        if (reloadRoutine != null) StopCoroutine(reloadRoutine);
+        reloadRoutine = null;
+        isReloading = false;
+        currentAmmo = playerWepData.maxAmmo;
+    }
     private bool isOwnerMoving = false;     // PlayerWeaponManager가 매 프레임 알려줌
 
     // 한 번 발사(산탄 포함)에 같은 대상이 여러 번 넉백되지 않도록 기록
@@ -438,6 +458,7 @@ public class Weapon : MonoBehaviour
         Vector3 fd = aimForFx - GetFireOrigin(fireMode == FireMode.Hitscan);
         if (fd.sqrMagnitude > 0.0001f) LastFireDirection = fd.normalized;
         if (playerWepData != null) { Fired?.Invoke(this); shotsSinceReload++; lastShotTime = Time.time; }
+        else ShotFired?.Invoke(this);
         if (muzzleFlash && muzzleGlow && IsGun) ShowMuzzleGlow();
 
         if (tracerIndex > 0)

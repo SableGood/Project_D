@@ -44,6 +44,11 @@ public class TurretAI : MonoBehaviour
     private static readonly Collider[] hits = new Collider[64];
 
     public Transform CurrentTarget => currentTarget != null ? currentTarget.transform : null;
+    // v200 포탑 테크 트리
+    [System.NonSerialized] public float minRange;   // 이보다 가까운 몹은 노리지 않음 (박격포)
+    public void ResetCooldown() { nextFireTime = 0f; }   // 다음 탄 바로 (헤드헌터)
+    public Weapon[] Weapons => weapons;
+    public void RefreshAimAxis() { localAimAxis = ComputeAimAxis(); }   // 강화로 총구가 옮겨지면
 
     void Awake()
     {
@@ -180,6 +185,7 @@ public class TurretAI : MonoBehaviour
             if (h != null && h.IsDead) continue;
 
             float d = (transform.position - c.transform.position).sqrMagnitude; // sqrMagnitude로 연산 속도 최적화
+            if (minRange > 0f && d < minRange * minRange) continue;   // v200 박격포: 너무 가까운 몹은 못 쏨
             if (farthest ? d > best : d < best)
             {
                 best = d;

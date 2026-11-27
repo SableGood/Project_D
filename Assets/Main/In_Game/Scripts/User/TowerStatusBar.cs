@@ -111,6 +111,23 @@ public class TowerStatusBar : MonoBehaviour
         hpText.text = $"{Mathf.CeilToInt(hp)} / {Mathf.CeilToInt(max)}";
     }
 
+    // v202 강화하면 이름표를 새 단계 이름으로 바꾸고, 커진 모양 위로 다시 올림
+    public void Relabel(string label)
+    {
+        if (canvas == null) return;
+        if (!string.IsNullOrEmpty(label)) nameText.text = label;
+        PlaceAboveModel();
+    }
+
+    // v202 선택 안내(TowerSelection)가 이름표를 가리지 않도록: 이름표 윗변의 월드 위치 (카메라 기준 위쪽)
+    public bool TryGetTop(out Vector3 top)
+    {
+        top = Vector3.zero;
+        if (canvas == null || !canvas.gameObject.activeInHierarchy) return false;
+        top = canvas.transform.TransformPoint(new Vector3(0f, 48f, 0f));
+        return true;
+    }
+
     // 모델의 가장 높은 지점 위에 배치 (렌더러 기준)
     private void PlaceAboveModel()
     {

@@ -253,6 +253,7 @@ public class EnemyBolt : MonoBehaviour
         b.transform.position = pos;
         b.dir = dir.normalized; b.speed = speed; b.dmg = damage; b.owner = owner; b.until = Time.time + 2.5f;
         b.gameObject.SetActive(true);
+        Live.Add(b);
     }
 
     private static EnemyBolt Create()
@@ -298,7 +299,11 @@ public class EnemyBolt : MonoBehaviour
         if (Time.time >= until) Recycle();
     }
 
-    private void Recycle() { gameObject.SetActive(false); pool.Push(this); }
+    private void Recycle() { Live.Remove(this); gameObject.SetActive(false); pool.Push(this); }
+    // v200 시간 왜곡장(느리게)·버블 실드(지움)
+    public static readonly HashSet<EnemyBolt> Live = new HashSet<EnemyBolt>();
+    public void SlowBy(float mul) { speed *= mul; until += 0.5f; }
+    public void Cancel() { if (gameObject.activeSelf) Recycle(); }
 }
 
 // 바닥 예고 (선·원). LineRenderer를 돌려 씀

@@ -33,6 +33,9 @@ public class PlayerController : MonoBehaviour
     public bool IsMoving { get; private set; }
     // 물속 감속 배율 (WaterHazard가 설정, 1 = 정상)
     [HideInInspector] public float WaterSpeedMul = 1f;
+    // v200 포탑 테크 트리: 스태미너 포탑(빨라짐)·껌 장판(느려짐). 잠깐씩 다시 걸어 줌
+    [System.NonSerialized] public float AuraSpeedMul = 1f, AuraSpeedUntil, ZoneSlowMul = 1f, ZoneSlowUntil;
+    public float TowerSpeedMul => (Time.time < AuraSpeedUntil ? AuraSpeedMul : 1f) * (Time.time < ZoneSlowUntil ? ZoneSlowMul : 1f);
 
     // 이동기 (Space: 점프 / 구르기) — 없으면 Start에서 자동으로 붙임
     private PlayerMovementAbility ability;
@@ -149,7 +152,7 @@ public class PlayerController : MonoBehaviour
         }
 
         // ★ [핵심 방어 코드 1] 이동 벡터에 속도를 곱한 뒤, Y축(위아래)은 따로 계산합니다.
-        float baseSpeed = moveSpeed * PlayerAugments.MoveSpeedMul * WaterSpeedMul; // 재능 이동속도 반영 (뿌리 박기 = 0), 물속 감속
+        float baseSpeed = moveSpeed * PlayerAugments.MoveSpeedMul * WaterSpeedMul * TowerSpeedMul; // 재능 이동속도 반영 (뿌리 박기 = 0), 물속 감속, v200 포탑
         Vector3 horizontal = moveDirection * baseSpeed;
         bool grounded = controller.isGrounded;
 

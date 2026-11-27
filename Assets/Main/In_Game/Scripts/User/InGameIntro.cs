@@ -11,6 +11,7 @@ using UnityEngine.UI;
 //  3) 출동 → 판이 위로 들어가고, 카메라가 게임 화면 높이로 줌 아웃 → 캐릭터가 공중에서 떨어져 착지 (먼지 + 쿵)
 //  캐릭터는 고르지 않음 (항상 0번 = 침팬지)
 //  키보드: ← → 또는 A D = 직업, 1 2 3 = 난이도, T = 테스트 모드, Enter = 출동
+//  v201 ↑ ↓ 또는 W S = 거점 (A~E). 고르면 카메라가 그 거점을 비추고 시작 위치·입구 벽이 옮겨짐 (FortBases)
 public class InGameIntro : MonoBehaviour
 {
     private static readonly string[] DifficultyNames = { "쉬움", "보통", "어려움" };
@@ -48,6 +49,9 @@ public class InGameIntro : MonoBehaviour
     private class Choice { public Image frame, inner; public Text label; public bool hover; }
     private Choice[] diffs, jobs;
     private Choice test;
+    private Choice baseChoice;   // v201 거점
+    private Text baseNote;
+    private int fortBase = FortBases.DefaultIndex;
     private Text detailName, detailPros, detailCons;
     private Image detailIcon;
 
@@ -62,6 +66,7 @@ public class InGameIntro : MonoBehaviour
     void Start()
     {
         difficulty = Mathf.Clamp(gm != null ? gm.SelectedDifficulty : 1, 0, 2);
+        fortBase = FortBases.Home;
         job = Mathf.Clamp(gm != null ? gm.SelectedJob : 0, 0, JobData.All.Length - 1);
         center = gm != null && gm.spawnPoint != null ? gm.spawnPoint.position : Vector3.zero;
         BuildCanvas();
@@ -84,6 +89,8 @@ public class InGameIntro : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha2)) SetDifficulty(1);
         if (Input.GetKeyDown(KeyCode.Alpha3)) SetDifficulty(2);
         if (Input.GetKeyDown(KeyCode.T)) ToggleTest();
+        if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) ChangeBase(-1);
+        if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) ChangeBase(1);
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) confirmed = true;
     }
 
@@ -118,7 +125,16 @@ public class InGameIntro : MonoBehaviour
         // 2) 출동 준비 판이 위에서 내려옴
         yield return StartCoroutine(PanelsIn());
         panelsReady = true;
-        while (!confirmed) yield return null;   // v157 고르는 동안 카메라는 가만히
+        // v157 고르는 동안 카메라는 가만히 → v201 거점을 바꾸면 그 거점으로 부드럽게 옮겨 감
+        Vector3 camP = closePos, lookP = look;
+        while (!confirmed)
+        {
+            float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 4f);
+            camP = Vector3.Lerp(camP, center + CloseOffset, k);
+            lookP = Vector3.Lerp(lookP, center + Vector3.up * 0.3f, k);
+            SetCam(camP, Quaternion.LookRotation(lookP - camP), fov);
+            yield return null;
+        }
 
         // 3) 출동: 판 들어감 → 게임 시작(플레이어 생성) → 줌 아웃 → 착지
         Sfx.Play("UI/UI_Click", 0.6f, 0f);
@@ -174,7 +190,7 @@ public class InGameIntro : MonoBehaviour
     {
         RectTransform box = NewRect("Goal", root);
         box.anchorMin = box.anchorMax = box.pivot = new Vector2(0.5f, 0.5f);
-        box.sizeDelta = new Vector2(1100f, 160f);
+        box.sizeDelta = new Vector2(1100f, FortLayout.Active ? 190f : 160f);
         box.anchoredPosition = new Vector2(0f, GoalY);
         CanvasGroup g = box.gameObject.AddComponent<CanvasGroup>();
         g.blocksRaycasts = false;
@@ -184,7 +200,7 @@ public class InGameIntro : MonoBehaviour
         edge.sizeDelta = new Vector2(0f, 3f); edge.anchoredPosition = Vector2.zero;
         edge.gameObject.AddComponent<Image>().color = Accent;
         string head = PlayerWeaponManager.TestModeAllWeapons ? "테스트 모드: F1을 누르면 몹들이 몰려옵니다!" : "왼쪽의 카운트가 끝나면 몹들이 몰려옵니다!";
-        Text t = NewText(box, "Text", $"{head}\n<size=24><color=#C6E7A7>목표</color>  입구 벽을 지키며 최대한 오래 버티세요</size>\n<size=18><color=#A8A8A0>1~5 포탑 설치 · 우클릭 포탑·벽 선택 · Esc 일시정지에서 조작키 보기</color></size>", 36, TextMain, TextAnchor.MiddleCenter);
+        Text t = NewText(box, "Text", $"{head}\n<size=24><color=#C6E7A7>목표</color>  입구 벽을 지키며 최대한 오래 버티세요</size>\n<size=18><color=#A8A8A0>1~5 포탑 설치 · 우클릭 포탑·벽 선택 · Esc 일시정지에서 조작키 보기</color></size>" + (FortLayout.Active ? $"\n<size=20><color=#F2B06B>거점 {FortBases.HomeInfo.id} {FortBases.HomeInfo.name}</color>  {FortBases.HomeInfo.effect}</size>" : ""), 36, TextMain, TextAnchor.MiddleCenter);
         Stretch(t.rectTransform);
         t.lineSpacing = 1.05f;
         float t0 = Time.unscaledTime;
@@ -274,6 +290,15 @@ public class InGameIntro : MonoBehaviour
         test = MakeChoice(c, "Test", 0f, 264f, leftW, 64f, "", 24, ToggleTest);
         Text testNote = NewText(c, "TestNote", "무기 목록: F5 · 재능 목록: F3 · 무기 넘기기: X", 18, TextSub, TextAnchor.MiddleLeft);
         TL(testNote.rectTransform, 0f, 336f, leftW, 28f);
+        // v201 거점 (A~E)
+        if (FortLayout.Active)
+        {
+            TL(NewText(c, "BaseLabel", "거점  <size=18>↑ ↓</size>", 24, TextSub, TextAnchor.MiddleLeft).rectTransform, 0f, 372f, leftW, 32f);
+            baseChoice = MakeChoice(c, "Base", 0f, 408f, leftW, 52f, "", 22, () => ChangeBase(1));
+            baseNote = NewText(c, "BaseNote", "", 17, Accent, TextAnchor.MiddleLeft);
+            TL(baseNote.rectTransform, 0f, 464f, leftW + 40f, 28f);
+            baseNote.horizontalOverflow = HorizontalWrapMode.Overflow;
+        }
 
         // ── 오른쪽: 직업 8개 한 줄 + 설명 ──
         const float jx = 520f, jw = 1776f - 520f, gap = 12f;
@@ -426,6 +451,15 @@ public class InGameIntro : MonoBehaviour
     private void SetJob(int i) { if (confirmed) return; job = i; Refresh(); }
     private void ChangeJob(int d) { SetJob((job + d + JobData.All.Length) % JobData.All.Length); }
     private void ToggleTest() { if (confirmed) return; PlayerWeaponManager.TestModeAllWeapons = !PlayerWeaponManager.TestModeAllWeapons; Refresh(); }
+    private void ChangeBase(int d)
+    {
+        if (confirmed || !FortLayout.Active) return;
+        fortBase = (fortBase + d + FortBases.All.Length) % FortBases.All.Length;
+        FortBases.Select(fortBase);
+        if (gm != null && gm.spawnPoint != null) center = gm.spawnPoint.position;
+        Sfx.Play("UI/UI_Click", 0.5f, 0.05f);
+        Refresh();
+    }
 
     private void Refresh()
     {
@@ -435,6 +469,13 @@ public class InGameIntro : MonoBehaviour
         bool on = PlayerWeaponManager.TestModeAllWeapons;
         Style(test, on);
         test.label.text = on ? "켜짐" : "꺼짐";
+        if (baseChoice != null)
+        {
+            FortBases.Info b = FortBases.All[Mathf.Clamp(fortBase, 0, FortBases.All.Length - 1)];
+            Style(baseChoice, false);
+            baseChoice.label.text = $"{b.id}  {b.name}  <size=16>{b.clock} · 입구 {b.entrances}</size>";
+            baseNote.text = b.effect;
+        }
         if (guide != null) guide.SetTest(on);
 
         JobData.Job j = JobData.Get(job);

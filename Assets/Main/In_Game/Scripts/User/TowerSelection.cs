@@ -20,6 +20,9 @@ public class TowerSelection : MonoBehaviour
     private static int usedFrame = -1;
     // 이번 프레임 Q/E는 포탑·벽 몫 (스킬 키 막기)
     public static bool UsesQE => Selected != null || WallSelected || usedFrame == Time.frameCount;
+    // v200 포탑 테크 트리: 갈래가 둘이면 F = 두 번째 갈래 (스킬 F 대신)
+    private static int usedFrameF = -1;
+    public static bool UsesF => (Selected != null && TurretUpgrade.NextOptions(Selected).Count > 1) || usedFrameF == Time.frameCount;
 
     public static Color OutlineColor = new Color(0.62f, 1f, 0.38f, 1f);
     public static Color HoverColor = new Color(0.86f, 1f, 0.78f, 1f);   // v159 마우스를 올렸을 때
@@ -110,7 +113,12 @@ public class TowerSelection : MonoBehaviour
             else if (Input.GetKeyDown(KeyCode.E))
             {
                 usedFrame = Time.frameCount;
-                TryUpgrade(Selected);
+                TryUpgrade(Selected, 0);
+            }
+            else if (Input.GetKeyDown(KeyCode.F) && UsesF)
+            {
+                usedFrameF = Time.frameCount;
+                TryUpgrade(Selected, 1);
             }
         }
         UpdatePrompt(cam);
@@ -209,6 +217,12 @@ public class TowerSelection : MonoBehaviour
         Vector3 anchor = wall ? SelWall.PromptAnchor : (Selected != null ? Selected.transform.position + Vector3.up * PromptHeight : Vector3.zero);
         Vector3 sp = show ? cam.WorldToScreenPoint(anchor) : Vector3.zero;
         if (sp.z <= 0f) show = false;
+        // v202 강화 안내가 길어져 포탑 이름표(이름·체력 바)를 가리던 문제 → 이름표보다 위에서 시작
+        if (show && !wall && Selected.TryGetComponent(out TowerStatusBar bar) && bar.TryGetTop(out Vector3 top))
+        {
+            Vector3 tp = cam.WorldToScreenPoint(top);
+            if (tp.z > 0f && tp.y + 4f > sp.y) sp.y = tp.y + 4f;
+        }
         prompt.enabled = show;
         if (!show) return;
         promptRt.position = new Vector3(Mathf.Round(sp.x), Mathf.Round(sp.y), 0f);
@@ -216,34 +230,48 @@ public class TowerSelection : MonoBehaviour
             : $"<color=#FFFFFF>[Q] 판매 +{builder.RefundOf(Selected)} G</color>\n{UpgradeLine(Selected)}";
     }
 
-    // v176 포탑 강화 (E). 엘리트 상점에서 강화를 해금해야 함
-    private int UpgradeCost(GameObject t, TurretUpgrade.Spec s) => Mathf.Max(1, Mathf.RoundToInt(builder.PaidCostOf(t) * s.costRatio));
-
+    // v200 포탑 테크 트리: 다음 단계 갈래 (E = 첫 갈래, F = 두 번째 갈래). 3·4단계는 웨이브로 해금
     private string UpgradeLine(GameObject t)
     {
-        TurretUpgrade.Spec s = TurretUpgrade.SpecFor(t);
-        if (s == null) return "<color=#7A7A7A>[E] 업그레이드 (없음)</color>";
-        if (TurretUpgrade.IsUpgraded(t)) return "<color=#C6E7A7>강화 완료</color>";
-        if (!TurretUpgrade.IsUnlocked(s.code)) return "<color=#7A7A7A>[E] 업그레이드 (엘리트 상점에서 해금)</color>";
-        int cost = UpgradeCost(t, s);
-        bool ok = GoldManager.Instance == null || GoldManager.Instance.CanAfford(cost);
-        string head = ok ? $"<color=#C6E7A7>[E] {s.title} -{cost} G</color>" : $"<color=#C86A5A>[E] {s.title} -{cost} G (골드 부족)</color>";
-        return head + $"\n<color=#BFBFBF>{TurretUpgrade.PreviewLine(t, s)}</color>";   // v198 강화 전후 비교
+        List<TurretNode> opts = TurretUpgrade.NextOptions(t);
+        if (opts.Count == 0)
+            return TurretUpgrade.StageOf(t) >= 4 ? "<color=#C6E7A7>최종 단계</color>" : "<color=#7A7A7A>강화 없음</color>";
+        var sb = new System.Text.StringBuilder();
+        int small = Mathf.RoundToInt(prompt != null ? prompt.fontSize * 0.85f : 14f);
+        for (int i = 0; i < opts.Count && i < 2; i++)
+        {
+            TurretNode n = opts[i];
+            string key = i == 0 ? "E" : "F";
+            if (i > 0) sb.Append('\n');
+            if (!TurretTree.IsUnlocked(n))
+            {
+                sb.Append($"<color=#7A7A7A>[{key}] {n.label} {n.name} ({n.unlockWave}웨이브부터)</color>");
+                continue;
+            }
+            int cost = TurretUpgrade.CostOf(n);
+            bool ok = GoldManager.Instance == null || GoldManager.Instance.CanAfford(cost);
+            sb.Append(ok ? $"<color=#C6E7A7>[{key}] {n.label} {n.name} -{cost} G</color>"
+                         : $"<color=#C86A5A>[{key}] {n.label} {n.name} -{cost} G (골드 부족)</color>");
+            string pv = TurretUpgrade.PreviewLine(t, n);
+            if (pv.Length > 0) sb.Append($"\n<size={small}><color=#BFBFBF>{pv}</color></size>");
+        }
+        return sb.ToString();
     }
 
-    private void TryUpgrade(GameObject t)
+    private void TryUpgrade(GameObject t, int option)
     {
-        TurretUpgrade.Spec s = TurretUpgrade.SpecFor(t);
-        if (s == null) { AugmentManager.Toast("이 포탑은 강화가 없어요"); return; }
-        if (TurretUpgrade.IsUpgraded(t)) { AugmentManager.Toast("이미 강화한 포탑이에요"); return; }
-        if (!TurretUpgrade.IsUnlocked(s.code)) { AugmentManager.Toast("엘리트 상점에서 강화를 해금하세요"); return; }
-        int cost = UpgradeCost(t, s);
+        List<TurretNode> opts = TurretUpgrade.NextOptions(t);
+        if (opts.Count == 0) { AugmentManager.Toast(TurretUpgrade.StageOf(t) >= 4 ? "최종 단계 포탑이에요" : "이 포탑은 강화가 없어요"); return; }
+        if (option >= opts.Count) return;
+        TurretNode n = opts[option];
+        if (!TurretTree.IsUnlocked(n)) { AugmentManager.Toast($"{n.name}: {n.unlockWave}웨이브부터 강화할 수 있어요"); return; }
+        int cost = TurretUpgrade.CostOf(n);
         GoldManager gm = GoldManager.Instance;
         if (gm != null && !gm.TrySpend(cost)) { gm.NotifyShort(cost); return; }
-        if (!TurretUpgrade.Apply(t)) { if (gm != null) gm.Add(cost); return; }
+        if (!TurretUpgrade.Apply(t, n)) { if (gm != null) gm.Add(cost); return; }
         builder.AddPaid(t, cost);
         Sfx.Play("Tower/Turret_Assemble", 0.8f);
-        AugmentManager.Toast($"{s.title} -{cost} G");
+        AugmentManager.Toast($"{n.label} {n.name} -{cost} G");
         // 외곽선을 새 모양으로 다시
         Deselect(); Select(t);
     }

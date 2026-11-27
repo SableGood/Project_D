@@ -27,6 +27,7 @@ public static class SheetSyncTools
         new Tab("Wave_Data",   2, "Stage",  0),
         new Tab("Weapon_Data", 0, "코드명", 0),
         new Tab("Augment_Data", 9, "코드", 0),   // 증강: 임포트 없이 게임 시작 시 CSV를 바로 읽음
+        new Tab("Turret_Tree", 2100, "계열", 1),  // v200 포탑 테크 트리: 1번 줄은 설명. 게임 시작 시 CSV를 바로 읽음
     };
 
     private const int TimeoutSeconds = 20;

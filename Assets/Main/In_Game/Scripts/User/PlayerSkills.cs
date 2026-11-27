@@ -38,6 +38,7 @@ public class PlayerSkills : MonoBehaviour
         for (int i = 0; i < SlotCount; i++)
         {
             if ((i == 1 || i == 2) && TowerSelection.UsesQE) continue;   // v154 포탑 선택 중 Q/E = 판매/업그레이드
+            if (i == 3 && TowerSelection.UsesF) continue;                 // v200 포탑 선택 중 F = 두 번째 갈래로 강화
             foreach (KeyCode k in SlotKeys[i]) if (Input.GetKeyDown(k)) return i;
         }
         return -1;

@@ -159,7 +159,7 @@ public class FortWall : MonoBehaviour
     }
 
     // ================= 짓기 · 강화 · 수리 =================
-    private int CostOf(int lv) => Jobs.TurretPrice(Levels[lv].cost);
+    private int CostOf(int lv) => Mathf.Max(1, Mathf.RoundToInt(Jobs.TurretPrice(Levels[lv].cost) * FortBases.WallCostMul));   // v201 B 폐허 자재 -30%
 
     private int RepairCost()
     {
@@ -237,7 +237,7 @@ public class FortWall : MonoBehaviour
         }
         body.name = L.name;
         ShowRubble(false);
-        health.InitStats(L.hp, L.defense);
+        health.InitStats(L.hp * FortBases.WallHpMul, L.defense);   // v201 E 바위 기둥: 벽 체력 +50%
         if (bodyMat != null) bodyMat.mainTexture = WallTexture(lv);
         TowerStatusBar.Attach(body, null);
         if (animate) StartCoroutine(DropIn());

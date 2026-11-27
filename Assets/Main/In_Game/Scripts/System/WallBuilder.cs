@@ -13,7 +13,7 @@ public class WallBuilder : MonoBehaviour
     public const int WallTiles = 3;
     public bool Active { get; private set; }
     public static bool BlocksFiring => Instance != null && (Instance.Active || Instance.waitRelease);
-    public static int Cost => Jobs.TurretPrice(FortWall.Levels[0].cost);
+    public static int Cost => Mathf.Max(1, Mathf.RoundToInt(Jobs.TurretPrice(FortWall.Levels[0].cost) * FortBases.WallCostMul));   // v201 B 폐허 자재 -30%
     public static int Count { get { int n = 0; foreach (FortWall w in FortWall.All) if (w != null) n++; return n; } }
 
     private float yaw;

@@ -21,6 +21,28 @@ public static class FortLayout
     public static readonly List<Vector3> Spawns = new List<Vector3>();
     // v172 거점 범위 (zone 이름 x z 반가로 반세로). 플레이어가 거점 안에 있으면 몹은 그 거점의 벽부터 때림
     public static readonly List<(string name, Vector3 center, Vector2 half)> Zones = new List<(string, Vector3, Vector2)>();
+    // v201 거점 입구 벽 자리 (slot 거점 x z 각도 길이). 고른 거점(FortBases)의 입구마다 처음 벽을 세움
+    public static readonly List<(string zone, Vector3 pos, float yaw, float len)> Slots = new List<(string, Vector3, float, float)>();
+    public static Vector3 DefaultStart { get; private set; }   // 배치 파일의 player 줄 (C 요새 시작 자리)
+
+    public static int ZoneIndex(string name)
+    {
+        for (int i = 0; i < Zones.Count; i++) if (Zones[i].name == name) return i;
+        return -1;
+    }
+
+    // v201 고른 거점으로 시작 위치·기지 범위를 옮김 (FortBases.Select)
+    public static void SetHome(int zone, Vector3 start)
+    {
+        if (zone >= 0 && zone < Zones.Count) { BaseCenter = Zones[zone].center; BaseHalf = Zones[zone].half; }
+        PlayerStart = start;
+        GameManager gm = GameManager.Instance != null ? GameManager.Instance : Object.FindFirstObjectByType<GameManager>();
+        if (gm != null)
+        {
+            if (gm.spawnPoint == null) gm.spawnPoint = new GameObject("PlayerSpawn").transform;
+            gm.spawnPoint.SetPositionAndRotation(PlayerStart, Quaternion.identity);
+        }
+    }
 
     public static bool InZone(int i, Vector3 p, float margin = 0f)
     {
@@ -47,6 +69,7 @@ public static class FortLayout
         Active = false;
         Spawns.Clear();
         Zones.Clear();
+        Slots.Clear();
         TextAsset t = Resources.Load<TextAsset>(LayoutPath);
         if (t == null) { Debug.LogWarning("[요새 맵] 배치 파일이 없음: " + LayoutPath); return; }
         Vector3 c = IslandMap.MapBounds.center;
@@ -65,9 +88,11 @@ public static class FortLayout
                 case "wall": WallPos = W(F(1), F(2)); WallYaw = F(3); WallLength = Mathf.Max(1f, F(4)); break;
                 case "spawn": Spawns.Add(W(F(1), F(2))); break;
                 case "zone": if (s.Length >= 6) Zones.Add((s[1], W(F(2), F(3)), new Vector2(F(4), F(5)))); break;
+                case "slot": if (s.Length >= 6) Slots.Add((s[1], W(F(2), F(3)), F(4), Mathf.Max(1f, F(5)))); break;
             }
         }
         Active = true;
+        DefaultStart = PlayerStart;
         if (Zones.Count == 0) Zones.Add(("C", BaseCenter, BaseHalf));   // 예전 배치 파일: 기지 하나
 
         // 플레이어 시작 위치
@@ -93,7 +118,8 @@ public static class FortLayout
             wm.defaultSpawnPoints = pts;
         }
 
-        FortWall.Create(WallPos, WallYaw, WallLength);
-        Debug.Log($"[요새 맵] 시작 {PlayerStart}, 스폰 {Spawns.Count}곳, 입구 벽 {WallPos}");
+        // v201 고른 거점(지난 판에 고른 곳, 처음이면 C 요새)으로 시작 위치·입구 벽
+        FortBases.Select(FortBases.SavedChoice);
+        Debug.Log($"[요새 맵] 거점 {FortBases.HomeInfo.id} 시작 {PlayerStart}, 스폰 {Spawns.Count}곳, 입구 벽 {FortWall.All.Count}개");
     }
 }

@@ -514,7 +514,7 @@ public class PlayerAugments : MonoBehaviour
     // ===== 부활 =====
     private bool TryRevive(Health h)
     {
-        if (reviveStacks - reviveUsed <= 0) return false;
+        if (reviveStacks - reviveUsed <= 0) return TurretTech.TryBeaconRevive(h);   // v200 부활 비콘 포탑 (한 판 1번)
         reviveUsed++;
         h.SetCurrentHealth(h.maxHealth * Mathf.Clamp(revivePct, 1f, 100f) / 100f);
         h.ignoreBaseDefense = true; // 부활의 대가: 기본 방어력 0

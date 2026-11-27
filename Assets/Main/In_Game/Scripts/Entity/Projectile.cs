@@ -317,6 +317,13 @@ public class Projectile : MonoBehaviour
         landingMarker = GroundMarks.ShowMarker(p, explosionRadius);
     }
 
+    // v200 날아가는 탄 목록 (시간 왜곡장·버블 실드가 적 탄을 느리게 하거나 지움)
+    public static readonly HashSet<Projectile> Live = new HashSet<Projectile>();
+    void OnEnable() { Live.Add(this); }
+    void OnDisable() { Live.Remove(this); }
+    public bool FromMob => blockByWall;   // 몹 무기가 쏜 탄 (Weapon.ConfigureProjectile)
+    public void Cancel() { if (isActiveAndEnabled) ReturnToPool(); }
+
     private void ReturnToPool()
     {
         GroundMarks.HideMarker(landingMarker); landingMarker = null;
