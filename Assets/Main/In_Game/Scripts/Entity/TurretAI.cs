@@ -50,6 +50,45 @@ public class TurretAI : MonoBehaviour
     public Weapon[] Weapons => weapons;
     public void RefreshAimAxis() { localAimAxis = ComputeAimAxis(); }   // 강화로 총구가 옮겨지면
 
+    // v203 탄피: 쏠 때 옆으로 튀어 바닥에서 튕김 (HitEffects 탄피 물리). 레일건·화염·유탄·박격포는 없음
+    //  빠른 연사는 0.11초에 한 개까지, 화면 밖이면 없음
+    private int casing = -2;            // -2 = 다시 정함, -1 = 없음, 0~2 = HitEffects.CasingType
+    private float casingSize, casingFloor, nextCasing;
+    public void RefreshCasing() { casing = -2; }
+    private void EjectCasing(Weapon w, Vector3 barrelDir)
+    {
+        if (!HitEffects.Enabled || Time.time < nextCasing) return;
+        if (casing == -2) DecideCasing();
+        if (casing < 0 || barrelDir.sqrMagnitude < 0.0001f) return;
+        Transform m = w.muzzle != null ? w.muzzle : w.transform;
+        barrelDir.Normalize();
+        Vector3 p = m.position - barrelDir * 0.45f;
+        if (!TechFx.OnScreen(p)) return;
+        nextCasing = Time.time + 0.11f;
+        Vector3 side = Vector3.Cross(Vector3.up, barrelDir);
+        Vector3 v = side * Random.Range(1.8f, 3f) + Vector3.up * Random.Range(2.6f, 3.8f) - barrelDir * Random.Range(0.2f, 0.8f);
+        HitEffects.EjectCasing(p, v, (HitEffects.CasingType)casing, casingSize, casingFloor);
+    }
+    private void DecideCasing()
+    {
+        string root = myData != null ? myData.entityCode : "";
+        TurretUpgrade up = GetComponentInParent<TurretUpgrade>();
+        TurretNode n = TurretTree.Get(up != null && !string.IsNullOrEmpty(up.NodeCode) ? up.NodeCode : root);
+        string g = n != null ? n.gimmick : "";
+        casingFloor = TechFx.FloorAt(transform.position);
+        casing = -1;
+        if (g == "Pierce" || g == "PierceCharge" || g == "Flamer" || g == "Splash" || g == "Cluster" || g == "Fireworks" || g == "Sticky" || g == "Gum"
+            || g == "Mortar" || g == "Barrage" || g == "AirStrike" || g == "Smoke" || g == "Banana") return;
+        if (g == "Pellets" || g == "PelletsStun") { casing = (int)HitEffects.CasingType.Shotgun; casingSize = 0.17f; return; }
+        if (root == "TR010")
+        {
+            bool smg = n != null && n.code != null && n.code.StartsWith("TR011");
+            casing = (int)(smg ? HitEffects.CasingType.Pistol : HitEffects.CasingType.Rifle); casingSize = smg ? 0.11f : 0.13f;
+        }
+        else if (root == "TR020") { casing = (int)HitEffects.CasingType.Rifle; casingSize = 0.13f; }
+        else if (root == "TR030") { casing = (int)HitEffects.CasingType.Rifle; casingSize = 0.17f; }
+    }
+
     void Awake()
     {
         // 3중 구조(몸통 -> 포탑 -> 무기) 중 하위에 있는 Weapon 컴포넌트를 모두 찾아옵니다.
@@ -123,6 +162,7 @@ public class TurretAI : MonoBehaviour
         }
 
         localAimAxis = ComputeAimAxis();
+        casing = -2;
         currentTarget = null;
         currentTargetHealth = null;
         nextWeaponIndex = 0;
@@ -235,6 +275,7 @@ public class TurretAI : MonoBehaviour
         if (w == null) return;
 
         w.FireAt(aimPoint);
+        EjectCasing(w, head.TransformDirection(localAimAxis));   // v203
         nextFireTime = Time.time + Mathf.Max(0.05f, MainWeapon.EffectiveCooldown); // 재능(뿌리 박기·오버클럭) 공격속도 반영
     }
 

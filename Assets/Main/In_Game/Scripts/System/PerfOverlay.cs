@@ -27,6 +27,8 @@ public class PerfOverlay : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F7)) show = !show;
         if (Input.GetKeyDown(KeyCode.F6) && GameManager.Instance != null && GameManager.Instance.playerTransform != null && Camera.main != null)
             TurretUpgrade.ToggleShowcase(GameManager.Instance.playerTransform.position, Camera.main.transform.forward);   // v198 포탑 강화 진열
+        if (Input.GetKeyDown(KeyCode.F8) && PlayerWeaponManager.TestModeAllWeapons && GameManager.Instance != null)
+            TechFx.Gallery(GameManager.Instance.playerTransform);   // v203 테스트 모드: 포탑 이펙트 미리보기
         float dt = Time.unscaledDeltaTime;
         acc += dt; frames++;
         if (dt > worst) worst = dt;

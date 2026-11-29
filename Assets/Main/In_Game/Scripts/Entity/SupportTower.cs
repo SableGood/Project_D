@@ -180,7 +180,11 @@ public class SupportTower : MonoBehaviour
             // v173 수리 포탑 여러 개가 겹쳐도 한 포탑은 한 주기에 한 번만 회복 (중첩 안 됨)
             if (healLock.TryGetValue(h, out float until) && Time.time < until) continue;
             healLock[h] = Time.time + EffectiveInterval * 0.95f;
-            if (h.Heal(EffectiveHeal) > 0f) any = true;
+            if (h.Heal(EffectiveHeal) > 0f)
+            {
+                any = true;
+                if (TechFx.Ambient(h.transform.position, 0.8f)) TechFx.HealPlus(h.transform.position + Vector3.up * 1.9f);   // v203 고친 포탑 위 +
+            }
         }
         PlayPulse(any ? 1f : 0.35f); // 실제로 회복했으면 진하게
     }

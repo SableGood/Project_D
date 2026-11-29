@@ -29,6 +29,13 @@ public class PixelFx : MonoBehaviour
     private Camera cam;
 
     public static bool Has(string name) => Enabled && Load(name) != null;
+    // v203 다른 이펙트(TechFx)가 같은 시트를 쓰도록: 프레임·초당 프레임·반복·칸 너비
+    public static bool TryGetFrames(string name, out Sprite[] frames, out float fps, out bool loop, out int cellW)
+    {
+        Clip c = Load(name);
+        frames = c != null ? c.frames : null; fps = c != null ? c.fps : 0f; loop = c != null && c.loop; cellW = c != null ? c.cellW : 0;
+        return c != null;
+    }
     // v176 한 칸 너비(px). 없으면 64
     public static float CellWidth(string name) { Clip c = Load(name); return c != null && c.cellW > 0 ? c.cellW : 64f; }
 

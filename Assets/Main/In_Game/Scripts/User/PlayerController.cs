@@ -51,6 +51,12 @@ public class PlayerController : MonoBehaviour
 
     // 탑뷰 카메라가 따라갈 바닥 높이 (점프해도 카메라는 그대로 → 캐릭터가 뜨는 게 보임)
     private bool groundRecorded;
+    private bool modalWasOpen, moveLock;   // v205 창 닫힌 뒤 눌린 채 남은 이동키 무시
+    private int moveLockFrame;
+    public bool MoveLocked => moveLock;
+    private static bool MoveKeyDown() =>
+        Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.D) ||
+        Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow);
     public float GroundY => groundRecorded ? defaultYPos : transform.position.y;
     // 바닥(발) 높이: 점프 중에도 실제 땅 높이 (탄피·탄창이 떨어질 바닥 등)
     public float FloorY => groundRecorded ? defaultFeetY : (controller != null ? controller.bounds.min.y : transform.position.y);
@@ -107,7 +113,15 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
-        if (AugmentManager.IsOpen) return; // 재능 선택 중에는 시점 전환·마우스 회전·이동 안 함
+        if (AugmentManager.IsOpen) { modalWasOpen = true; IsMoving = false; return; } // 재능 선택 중에는 시점 전환·마우스 회전·이동 안 함
+        if (modalWasOpen)
+        {
+            // v205 창이 열린 동안 이동키를 떼면 그 키가 눌린 채로 남아 혼자 걷던 문제 → 닫힐 때 입력을 비우고,
+            //      키를 다 떼거나 새로 누를 때까지 이동 안 함
+            modalWasOpen = false;
+            Input.ResetInputAxes();
+            moveLock = true; moveLockFrame = Time.frameCount;
+        }
 
         if (Input.GetKeyDown(KeyCode.Tab))
         {
@@ -139,6 +153,12 @@ public class PlayerController : MonoBehaviour
 
         float h = Input.GetAxisRaw("Horizontal");
         float v = Input.GetAxisRaw("Vertical");
+        if (moveLock)
+        {
+            bool released = Time.frameCount > moveLockFrame && Mathf.Abs(h) < 0.01f && Mathf.Abs(v) < 0.01f;
+            if (released || MoveKeyDown()) moveLock = false;
+            else { h = 0f; v = 0f; }
+        }
         IsMoving = Mathf.Abs(h) > 0.01f || Mathf.Abs(v) > 0.01f;
         Vector3 moveDirection;
 

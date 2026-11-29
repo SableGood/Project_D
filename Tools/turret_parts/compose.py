@@ -3,7 +3,7 @@ from base_render import load
 from PIL import Image, ImageDraw, ImageFont
 HEAD={'TR010':'TR010_Top','TR020':'TR020_Top','TR030':'TR030_Top','TR040':'TR040_Top','TR050':'TR050_Top'}
 STAGE_SCALE={1:1.0,2:1.06,3:1.12,4:1.2}
-TINT_K={1:0.0,2:0.22,3:0.36,4:0.5}
+TINT_K={1:0.0,2:0.0,3:0.0,4:0.0}   # v204 갈래 색 없음 (계열 색으로 통일)
 def stage_of(code):
     if code.endswith('X'): return 4
     d=code[2:]
@@ -16,7 +16,7 @@ _cache={}
 def pf(n):
     if n not in _cache: _cache[n]=load(n)
     return _cache[n]
-def compose(code, base_scale=1.425):
+def compose(code, base_scale=1.2):
     turret=nodes.N[code]['turret'] if code in nodes.N else code
     P=pf(turret); spec=nodes.N.get(code,{})
     st=stage_of(code); S=STAGE_SCALE[st]

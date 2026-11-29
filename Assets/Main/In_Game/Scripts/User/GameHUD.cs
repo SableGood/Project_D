@@ -648,7 +648,7 @@ public class GameHUD : MonoBehaviour
         wb.targetGraphic = wallFrame;
         wb.onClick.AddListener(() => { if (WallBuilder.Instance != null) WallBuilder.Instance.Toggle(); });
         GameHUDHoverRelay wh = wallBox.gameObject.AddComponent<GameHUDHoverRelay>();
-        wh.onEnter = () => { hoverInfo = $"벽 건설  <color=#FFE066>{WallBuilder.Cost} G</color>   <color=#AAAAAA>3×1칸 · 우클릭 돌리기 · 최대 {FortWall.MaxWalls}개 (처음 입구 벽 포함)</color>"; };
+        wh.onEnter = () => { hoverInfo = $"벽 건설  <color=#FFE066>{WallBuilder.Cost} G</color>   <color=#AAAAAA>1칸 · 우클릭 돌리기 · 최대 {FortWall.MaxWalls}개 · 거점 B 안은 -30%</color>"; };
         wh.onExit = () => { hoverInfo = null; };
         RectTransform wIconRt = NewRect("Icon", wallBox);
         wIconRt.anchorMin = Vector2.zero; wIconRt.anchorMax = Vector2.one;

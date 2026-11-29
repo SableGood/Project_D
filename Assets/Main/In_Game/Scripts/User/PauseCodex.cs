@@ -9,8 +9,8 @@ using UnityEngine.UI;
 //  * 일시정지 창을 다시 열면 항상 조작키 안내부터
 public class PauseCodex : MonoBehaviour
 {
-    public enum Tab { None, Jobs, Weapons, Talents }
-    private static readonly (string label, Tab tab)[] Buttons = { ("직업 목록", Tab.Jobs), ("무기 목록", Tab.Weapons), ("재능 목록", Tab.Talents) };
+    public enum Tab { None, Jobs, Weapons, Talents, Turrets }
+    private static readonly (string label, Tab tab)[] Buttons = { ("직업 목록", Tab.Jobs), ("무기 목록", Tab.Weapons), ("재능 목록", Tab.Talents), ("포탑 목록", Tab.Turrets) };   // v204 포탑 테크 트리
     private static PauseCodex current;
 
     private static readonly Color Row = new Color(1f, 1f, 1f, 0.06f);
@@ -136,6 +136,26 @@ public class PauseCodex : MonoBehaviour
             catTx.Add(b.GetComponentInChildren<Text>());
         }
 
+        // v204 포탑 계열 탭
+        lineRow = NewRect("TurretLines", rt);
+        TL(lineRow, 22f, 52f, size.x - 44f, 30f);
+        float lw = (size.x - 44f - (LineCodes.Length - 1) * 6f) / LineCodes.Length, lx = 0f;
+        for (int i = 0; i < LineCodes.Length; i++)
+        {
+            int k = i;
+            TurretNode rn = TurretTree.Get(LineCodes[i]);
+            string nm = rn != null ? rn.name.Replace(" 포탑", "") : LineCodes[i];
+            Button b = MakeButton(lineRow, nm, 14);
+            TL((RectTransform)b.transform, lx, 0f, lw, 30f);
+            Image sw = NewRect("Swatch", b.transform).gameObject.AddComponent<Image>();   // 계열 색
+            sw.color = LineColors[i]; sw.raycastTarget = false;
+            TL(sw.rectTransform, 6f, 6f, 6f, 18f);
+            lx += lw + 6f;
+            b.onClick.AddListener(() => { lineSel = k; Rebuild(); });
+            lineBg.Add(b.GetComponent<Image>());
+            lineTx.Add(b.GetComponentInChildren<Text>());
+        }
+
         // 스크롤 목록
         scrollRt = NewRect("Scroll", rt);
         ScrollRect sr = scrollRt.gameObject.AddComponent<ScrollRect>();
@@ -161,11 +181,12 @@ public class PauseCodex : MonoBehaviour
         bool filters = tab == Tab.Talents;
         filterRow.gameObject.SetActive(filters);
         catRow.gameObject.SetActive(tab == Tab.Weapons);
-        float top = filters || tab == Tab.Weapons ? 92f : 54f;
+        lineRow.gameObject.SetActive(tab == Tab.Turrets);
+        float top = filters || tab == Tab.Weapons || tab == Tab.Turrets ? 92f : 54f;
         TL(scrollRt, 22f, top, size.x - 44f, size.y - top - 16f);
         for (int i = content.childCount - 1; i >= 0; i--) Destroy(content.GetChild(i).gameObject);
         content.anchoredPosition = Vector2.zero;
-        int n = tab == Tab.Jobs ? FillJobs() : tab == Tab.Talents ? FillTalents() : FillWeapons();
+        int n = tab == Tab.Jobs ? FillJobs() : tab == Tab.Talents ? FillTalents() : tab == Tab.Turrets ? FillTurrets() : FillWeapons();
         count.text = $"{n}개";
         for (int i = 0; i < filterBg.Count; i++)
         {
@@ -176,6 +197,11 @@ public class PauseCodex : MonoBehaviour
         {
             catBg[i].color = i == catSel ? Accent : Row;
             catTx[i].color = i == catSel ? new Color(0.13f, 0.08f, 0.1f) : TextMain;
+        }
+        for (int i = 0; i < lineBg.Count; i++)
+        {
+            lineBg[i].color = i == lineSel ? Accent : Row;
+            lineTx[i].color = i == lineSel ? new Color(0.13f, 0.08f, 0.1f) : TextMain;
         }
     }
 
@@ -434,6 +460,20 @@ public class PauseCodex : MonoBehaviour
 
     private void ShowTip(RectTransform node, PlayerWeaponData d, string name, bool mine, bool locked, string how)
     {
+        EnsureTip();
+        tip.SetAsLastSibling();
+        tip.gameObject.SetActive(true);
+        tipPic.sprite = d.weaponSprite; tipPic.enabled = d.weaponSprite != null;
+        string state = mine ? "<color=#C6E7A7>보유</color>" : locked ? "<color=#F0A08C>잠김</color>" : "<color=#B5B5AE>미보유</color>";
+        string ammo = d.UsesAmmo ? $"{d.maxAmmo}발 · 재장전 {d.reloadTime:0.#}초" : "탄 무한";
+        string role = string.IsNullOrEmpty(d.role) ? "" : $"<size=12><color=#8A8A84>{d.role}</color></size>\n";
+        tipText.text = $"{role}<b><size=17>{name}</size></b>  <size=12>{state}</size>\n" +
+                       $"<size=13><color=#D8D8D0>피해 {d.damage:0.#} · 연사 {d.fireRate:0.#}/초 · 사거리 {d.range:0.#}\n{ammo}</color>\n<color=#8A8A84>{how}</color></size>";
+        PlaceTip(node);
+    }
+
+    private void EnsureTip()
+    {
         RectTransform root = (RectTransform)transform;
         if (tip == null)
         {
@@ -447,14 +487,11 @@ public class PauseCodex : MonoBehaviour
             tipText = NewText(tip, "Text", "", 14, TextMain, TextAnchor.UpperLeft);
             TL(tipText.rectTransform, 14f, 86f, 232f, 140f);
         }
-        tip.SetAsLastSibling();
-        tip.gameObject.SetActive(true);
-        tipPic.sprite = d.weaponSprite; tipPic.enabled = d.weaponSprite != null;
-        string state = mine ? "<color=#C6E7A7>보유</color>" : locked ? "<color=#F0A08C>잠김</color>" : "<color=#B5B5AE>미보유</color>";
-        string ammo = d.UsesAmmo ? $"{d.maxAmmo}발 · 재장전 {d.reloadTime:0.#}초" : "탄 무한";
-        string role = string.IsNullOrEmpty(d.role) ? "" : $"<size=12><color=#8A8A84>{d.role}</color></size>\n";
-        tipText.text = $"{role}<b><size=17>{name}</size></b>  <size=12>{state}</size>\n" +
-                       $"<size=13><color=#D8D8D0>피해 {d.damage:0.#} · 연사 {d.fireRate:0.#}/초 · 사거리 {d.range:0.#}\n{ammo}</color>\n<color=#8A8A84>{how}</color></size>";
+    }
+
+    private void PlaceTip(RectTransform node)
+    {
+        RectTransform root = (RectTransform)transform;
         float th = 86f + tipText.preferredHeight + 12f;
         tip.anchorMin = tip.anchorMax = tip.pivot = new Vector2(0f, 1f);
         tip.sizeDelta = new Vector2(260f, th);
@@ -470,6 +507,210 @@ public class PauseCodex : MonoBehaviour
     }
 
     private void HideTip() { if (tip != null) tip.gameObject.SetActive(false); }
+
+    // ================= v204 포탑 테크 트리 =================
+    //  계열 탭 → 1단계(위) → 2단계 2갈래 → 3단계 4개 → 4단계 4개 (위에서 아래로 강화)
+    //  노드 그림 = Tools/turret_parts/tree_icons.py로 찍은 실제 모양 (Resources/Image/TurretTree)
+    private static readonly string[] LineCodes = { "TR010", "TR020", "TR030", "TR040", "TR050" };
+    private static readonly Color[] LineColors =
+    {
+        new Color32(65, 107, 97, 255), new Color32(94, 104, 129, 255), new Color32(120, 133, 123, 255),
+        new Color32(125, 120, 77, 255), new Color32(164, 163, 164, 255),
+    };
+    private static int lineSel;
+    private RectTransform lineRow;
+    private readonly List<Image> lineBg = new List<Image>();
+    private readonly List<Text> lineTx = new List<Text>();
+    private static Dictionary<string, Sprite> turretIcons;
+    private const float TNodeW = 150f, TNodeH = 96f, TRowGap = 16f, TColGap = 14f, TGroupGap = 40f;   // 4단계가 스크롤 없이 한 화면에
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetTurretStatics() { turretIcons = null; lineSel = 0; }
+
+    private static Sprite TurretIcon(string code)
+    {
+        if (turretIcons == null)
+        {
+            turretIcons = new Dictionary<string, Sprite>();
+            Texture2D tex = Resources.Load<Texture2D>("Image/TurretTree/TurretTreeIcons");
+            TextAsset idx = Resources.Load<TextAsset>("Image/TurretTree/TurretTreeIcons");
+            if (tex != null && idx != null)
+            {
+                int cell = 96;
+                foreach (string raw in idx.text.Split('\n'))
+                {
+                    string ln = raw.Trim();
+                    if (ln.Length == 0 || ln[0] == '#') continue;
+                    string[] s = ln.Split(' ');
+                    if (s.Length < 3 || !int.TryParse(s[1], out int cx) || !int.TryParse(s[2], out int cy)) continue;
+                    Rect r = new Rect(cx * cell, tex.height - (cy + 1) * cell, cell, cell);
+                    if (r.xMax > tex.width || r.y < 0) continue;
+                    turretIcons[s[0]] = Sprite.Create(tex, r, new Vector2(0.5f, 0.5f), cell);
+                }
+            }
+        }
+        return turretIcons.TryGetValue(code ?? "", out Sprite sp) ? sp : null;
+    }
+
+    private int FillTurrets()
+    {
+        title.text = "포탑 목록  <size=14><color=#8A8A84>위→아래 강화 · 초록 = 지어 둔 포탑</color></size>";
+        HideTip();
+        string rootCode = LineCodes[Mathf.Clamp(lineSel, 0, LineCodes.Length - 1)];
+        Color lineCol = LineColors[Mathf.Clamp(lineSel, 0, LineColors.Length - 1)];
+        TurretNode root = TurretTree.Get(rootCode);
+        if (root == null) { RectTransform er = MakeRow(44f, Row); Text et = NewText(er, "Empty", "포탑 테크 트리 데이터가 없어요", 15, TextSub, TextAnchor.MiddleCenter); Fill(et.rectTransform, 0f); return 0; }
+
+        // 지금 지어 둔 포탑 수 (노드별)
+        var built = new Dictionary<string, int>();
+        int towerLayer = LayerMask.NameToLayer("Tower");
+        var seen = new HashSet<GameObject>();
+        foreach (TurretAI ai in FindObjectsByType<TurretAI>(FindObjectsSortMode.None)) Count(ai.transform.root.gameObject);
+        foreach (SupportTower st in FindObjectsByType<SupportTower>(FindObjectsSortMode.None)) Count(st.transform.root.gameObject);
+        void Count(GameObject g)
+        {
+            if (g == null || g.layer != towerLayer || !seen.Add(g)) return;
+            string c = TurretUpgrade.NodeOf(g);
+            if (string.IsNullOrEmpty(c)) return;
+            built[c] = built.TryGetValue(c, out int k) ? k + 1 : 1;
+        }
+
+        // 2단계 2개(A·B) → 3단계는 그 아래 2개씩, 4단계는 3단계 바로 아래
+        List<TurretNode> s2 = TurretTree.ChildrenOf(rootCode);
+        s2.Sort((a, b) => string.CompareOrdinal(a.label, b.label));
+        var s3 = new List<TurretNode>(); var s3Parent = new List<int>();
+        for (int i = 0; i < s2.Count; i++)
+        {
+            List<TurretNode> ch = TurretTree.ChildrenOf(s2[i].code);
+            ch.Sort((a, b) => string.CompareOrdinal(a.label, b.label));
+            foreach (TurretNode c in ch) { s3.Add(c); s3Parent.Add(i); }
+        }
+        int cols = Mathf.Max(1, s3.Count);
+        float W = Mathf.Max(400f, scrollRt.sizeDelta.x - 8f);
+        float[] colX = new float[cols];
+        float span = cols * TNodeW + (cols - 1) * TColGap + (s2.Count > 1 ? TGroupGap - TColGap : 0f);
+        float x0 = Mathf.Max(8f, (W - span) * 0.5f);
+        for (int i = 0, g = 0; i < cols; i++)
+        {
+            if (i > 0 && s3Parent[i] != s3Parent[i - 1]) g++;
+            colX[i] = x0 + i * (TNodeW + TColGap) + g * (TGroupGap - TColGap);
+        }
+        const float head = 6f;
+        float RowY(int r) => head + r * (TNodeH + TRowGap);
+        RectTransform block = MakeRow(RowY(4) - TRowGap + 8f, Row);
+        int nodes = 0;
+
+        // 1단계
+        float rootX = (x0 + x0 + span) * 0.5f - TNodeW * 0.5f;
+        TurretTreeNode(block, rootX, RowY(0), root, built, lineCol); nodes++;
+        // 2단계: 자식(3단계) 열 가운데
+        float[] s2X = new float[s2.Count];
+        for (int i = 0; i < s2.Count; i++)
+        {
+            float lo = float.MaxValue, hi = float.MinValue;
+            for (int c = 0; c < s3.Count; c++) if (s3Parent[c] == i) { lo = Mathf.Min(lo, colX[c]); hi = Mathf.Max(hi, colX[c]); }
+            s2X[i] = lo == float.MaxValue ? rootX + (i - 0.5f) * (TNodeW + TGroupGap) : (lo + hi) * 0.5f;
+            TurretTreeNode(block, s2X[i], RowY(1), s2[i], built, lineCol); nodes++;
+        }
+        Branch(block, rootX + TNodeW * 0.5f, RowY(0) + TNodeH, s2X, RowY(1));
+        // 3단계 · 4단계
+        for (int i = 0; i < s2.Count; i++)
+        {
+            var xs = new List<float>();
+            for (int c = 0; c < s3.Count; c++) if (s3Parent[c] == i) xs.Add(colX[c]);
+            Branch(block, s2X[i] + TNodeW * 0.5f, RowY(1) + TNodeH, xs.ToArray(), RowY(2));
+        }
+        for (int c = 0; c < s3.Count; c++)
+        {
+            TurretTreeNode(block, colX[c], RowY(2), s3[c], built, lineCol); nodes++;
+            List<TurretNode> s4 = TurretTree.ChildrenOf(s3[c].code);
+            if (s4.Count == 0) continue;
+            Branch(block, colX[c] + TNodeW * 0.5f, RowY(2) + TNodeH, new[] { colX[c] }, RowY(3));
+            TurretTreeNode(block, colX[c], RowY(3), s4[0], built, lineCol); nodes++;
+        }
+        return nodes;
+    }
+
+    // 부모 아래 가운데 → 가로줄 → 자식 위 가운데
+    private static void Branch(RectTransform parent, float px, float py, float[] childX, float cy)
+    {
+        if (childX == null || childX.Length == 0) return;
+        float mid = (py + cy) * 0.5f;
+        Line(parent, px - 1f, py, 2f, mid - py);
+        float lo = px, hi = px;
+        foreach (float x in childX) { float c = x + TNodeW * 0.5f; lo = Mathf.Min(lo, c); hi = Mathf.Max(hi, c); Line(parent, c - 1f, mid, 2f, cy - mid); }
+        Line(parent, lo - 1f, mid - 1f, hi - lo + 2f, 2f);
+    }
+
+    private void TurretTreeNode(RectTransform parent, float x, float y, TurretNode nd, Dictionary<string, int> built, Color lineCol)
+    {
+        int have = built.TryGetValue(nd.code, out int k) ? k : 0;
+        bool mine = have > 0;
+        bool locked = !TurretTree.IsUnlocked(nd);
+        RectTransform n = NewRect("Turret_" + nd.code, parent);
+        TL(n, x, y, TNodeW, TNodeH);
+        Image bg = n.gameObject.AddComponent<Image>();
+        Color baseBg = mine ? RowMine : new Color(0f, 0f, 0f, 0.28f);
+        bg.color = baseBg; bg.raycastTarget = true;
+        Outline o = n.gameObject.AddComponent<Outline>();
+        Color baseLine = mine ? Accent : new Color(1f, 1f, 1f, 0.22f);
+        o.effectColor = baseLine;
+        o.effectDistance = mine ? new Vector2(2f, -2f) : new Vector2(1f, -1f);
+        Image stripe = NewRect("Line", n).gameObject.AddComponent<Image>();   // 계열 색 띠
+        stripe.color = lineCol; stripe.raycastTarget = false;
+        TL(stripe.rectTransform, 0f, 0f, 4f, TNodeH);
+
+        Image pic = NewRect("Pic", n).gameObject.AddComponent<Image>();
+        pic.sprite = TurretIcon(nd.code); pic.preserveAspect = true; pic.raycastTarget = false; pic.enabled = pic.sprite != null;
+        if (locked) pic.color = new Color(1f, 1f, 1f, 0.45f);
+        TL(pic.rectTransform, (TNodeW - 70f) * 0.5f, 2f, 70f, 70f);
+        string lab = nd.stage <= 1 ? "1" : nd.label;
+        Text tl = NewText(n, "Label", lab, 12, TextSub, TextAnchor.UpperLeft);
+        TL(tl.rectTransform, 8f, 4f, 60f, 18f);
+        if (mine)
+        {
+            Text tc = NewText(n, "Count", $"×{have}", 13, Accent, TextAnchor.UpperRight);
+            TL(tc.rectTransform, TNodeW - 50f, 4f, 44f, 18f);
+        }
+        else if (locked)
+        {
+            Text tc = NewText(n, "Lock", $"{nd.unlockWave}웨이브", 11, new Color(0.94f, 0.63f, 0.55f), TextAnchor.UpperRight);
+            TL(tc.rectTransform, TNodeW - 70f, 4f, 64f, 18f);
+        }
+        Text nm = NewText(n, "Name", nd.name, 14, locked ? TextSub : TextMain, TextAnchor.MiddleCenter);
+        TL(nm.rectTransform, 4f, 72f, TNodeW - 8f, 22f);
+
+        CodexHover hv = n.gameObject.AddComponent<CodexHover>();
+        hv.enter = () =>
+        {
+            bg.color = mine ? new Color(0.78f, 0.91f, 0.65f, 0.28f) : new Color(1f, 1f, 1f, 0.14f);
+            o.effectColor = Color.white; o.effectDistance = new Vector2(2f, -2f);
+            ShowTurretTip(n, nd, have, locked);
+        };
+        hv.exit = () =>
+        {
+            bg.color = baseBg; o.effectColor = baseLine; o.effectDistance = mine ? new Vector2(2f, -2f) : new Vector2(1f, -1f);
+            HideTip();
+        };
+    }
+
+    private void ShowTurretTip(RectTransform node, TurretNode nd, int have, bool locked)
+    {
+        EnsureTip();
+        tip.SetAsLastSibling();
+        tip.gameObject.SetActive(true);
+        tipPic.sprite = TurretIcon(nd.code); tipPic.enabled = tipPic.sprite != null;
+        string state = have > 0 ? $"<color=#C6E7A7>지어 둠 {have}개</color>" : locked ? $"<color=#F0A08C>{nd.unlockWave}웨이브부터</color>" : "<color=#B5B5AE>강화 가능</color>";
+        var st = new List<string>();
+        void Mul(string label, float v) { if (!Mathf.Approximately(v, 1f)) st.Add($"{label} ×{v:0.##}"); }
+        Mul("공격력", nd.dmg); Mul("연사", nd.rate); Mul("사거리", nd.range); Mul("체력", nd.hp);
+        string stats = st.Count > 0 ? string.Join(" · ", st) : "기준";
+        string cost = nd.stage > 1 ? $" · 강화 비용 ×{nd.costMul:0.##}" : "";
+        string lab = nd.stage <= 1 ? "1단계" : $"{nd.stage}단계 · {nd.label}";
+        tipText.text = $"<size=12><color=#8A8A84>{lab}</color></size>\n<b><size=17>{nd.name}</size></b>  <size=12>{state}</size>\n" +
+                       $"<size=13><color=#D8D8D0>{nd.desc}</color>\n<color=#8A8A84>{stats}{cost}</color></size>";
+        PlaceTip(node);
+    }
 
     private static void Line(RectTransform parent, float x, float y, float w, float h)
     {

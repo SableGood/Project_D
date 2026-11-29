@@ -16,3 +16,9 @@
 - 포탑 머리(TR020_Top 등)는 가로·세로 크기가 달라 자식이 돌면 찌그러짐 → '부품 뿌리'(역크기)를 거쳐 붙일 것.
 - 기믹 피해를 주며 몹 목록을 돌 때는 복사본 배열로 (죽음 알림에서 다른 기믹이 같은 목록을 다시 채움).
 - 코드를 기기에 쓴 뒤엔 Unity에서 Ctrl+R(새로고침) → 게임 오른쪽 위 버전이 새 번호인지 보고 나서 화면 확인 (안 하면 옛 빌드를 보게 됨).
+- 새 이펙트는 Tools/fx_gen(도트 그림 생성·미리보기) + TechFx(조각·선·포탄). 배경 이펙트는 TechFx.Ambient로 화면 밖·과부하 때 생략.
+- 바닥 높이는 TechFx.FloorAt (ExplosionDebris.FloorBelow는 포탑 콜라이더 위를 잡음). C# 중첩 클래스와 메서드 이름이 같으면 안 됨.
+- 기기로 올릴 때 같은 outputs 폴더를 다시 쓰면 옛 내용이 올라갈 수 있음 → 매번 새 폴더로 올리고, 기기에서 다시 내려받아 cmp로 비교.
+- 건설 칸은 BuildGrid.Tile(v204 2.5m) 하나로 정해짐: 포탑 1칸·벽 1칸·지형 입구 1칸, 지형을 바꾸면 Tools/fort_map_gen.py로 칸 경계에 맞춰 다시 만들 것.
+- 포탑 부품 색은 Tools/turret_parts/style.py(계열 색 명암, 익살만 원래 색)를 거쳐 export.py로 TurretParts.json에 굽고, 테크 트리 그림은 tree_icons.py로 같이 다시 찍기.
+- 물체를 땅에 놓을 땐 플레이어 높이 말고 그 자리 땅을 레이로 재고 자기 콜라이더는 뺄 것 (v204 TowerBuilder.GroundTower: 하부 메쉬 바닥 = 땅).

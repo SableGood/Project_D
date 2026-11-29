@@ -46,6 +46,7 @@ public class StatusEffects : MonoBehaviour
     private float poisonDps;
     private float critUntil;
     private float nextTick;
+    private float nextFlame;   // v203 불붙은 몹 위 작은 불꽃
     private Color shownColor = new Color(0, 0, 0, -1f);
     private float shownDesat = -1f;
 
@@ -108,6 +109,7 @@ public class StatusEffects : MonoBehaviour
                 if (duration <= 0f) duration = DefaultStunTime;
                 stunUntil = Mathf.Max(stunUntil, now + duration);
                 if (mob != null) mob.Stun(duration);
+                if (duration >= 0.45f) TechFx.Stars(transform, duration, 1.5f, health, body);   // v203 기절 별 (몸 그림 머리 위)
                 break;
             case StatusType.Poison:
                 if (value <= 0f) value = DefaultPoisonDps;
@@ -157,6 +159,18 @@ public class StatusEffects : MonoBehaviour
                 Health.DotTick = true;
                 try { health.TakeDamage(dps * TickInterval, 99999f, null); }
                 finally { Health.DotTick = false; }
+            }
+        }
+        // v203 불붙은 몹: 몸 위로 작은 도트 불꽃이 피어오름 (화면 안·여유 있을 때만)
+        if (Burning && now >= nextFlame)
+        {
+            nextFlame = now + 0.22f;
+            if (TechFx.Ambient(transform.position, 0.7f))
+            {
+                Vector3 c = body != null ? body.bounds.center : transform.position + Vector3.up * 0.6f;
+                Vector3 e = body != null ? body.bounds.extents : new Vector3(0.3f, 0.5f, 0.3f);
+                Vector3 p = c + new Vector3(Random.Range(-e.x, e.x) * 0.7f, Random.Range(-e.y, e.y * 0.3f), 0f);
+                TechFx.Flame(p, Random.Range(0.3f, 0.42f), Vector3.up * 0.5f, 1.2f);
             }
         }
         ApplyTint(false);

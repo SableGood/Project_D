@@ -79,6 +79,8 @@ public class Weapon : MonoBehaviour
     public event System.Action<Weapon> Fired;
     // v200 플레이어가 아닌 무기(포탑·몹)가 한 번 발사할 때마다 (포탑 테크 트리 기믹: 관통·연발·다중 표적)
     public event System.Action<Weapon> ShotFired;
+    // v203 포탑 기믹: 즉발 대신 다른 방식으로 쏨 (TurretTech — 유탄·박격포를 포물선 포탄으로). 참을 돌려주면 그 발은 즉발 판정 없음
+    [System.NonSerialized] public System.Func<Weapon, Vector3, bool> FireOverride;
     // 마지막 발사 방향 (수평 기준이 아닌 실제 방향)
     public Vector3 LastFireDirection { get; private set; } = Vector3.forward;
     // 총기인지 (탄창이 있는 무기 = 총. 근접무기는 반동·탄피·착탄 없음)
@@ -449,6 +451,7 @@ public class Weapon : MonoBehaviour
         }
         for (int i = 0; i < count; i++)
         {
+            if (FireOverride != null && FireOverride(this, targetTransform != null ? targetTransform.position : manualTargetPosition)) continue;
             if (fireMode == FireMode.Hitscan) FireHitscan(targetTransform, manualTargetPosition);
             else FireProjectile(targetTransform, manualTargetPosition);
         }

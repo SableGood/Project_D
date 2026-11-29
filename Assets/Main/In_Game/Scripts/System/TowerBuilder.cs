@@ -10,7 +10,7 @@ public class TowerBuilder : MonoBehaviour
     [Tooltip("순서대로 TR010 ~ TR050 타워의 미리보기용 프리팹을 넣으세요.")]
     public GameObject[] previewPrefabs;
     public float gridSize = 2.0f;   // v172부터 쓰지 않음: 1m 타일(BuildGrid) 위에 포탑 2×2칸
-    public const int TurretTiles = 3;   // v199 2×2 → 3×3 (하부 몸체만 커지고 머리는 그대로 → 회전 반경이 서로 겹치지 않음)
+    public const int TurretTiles = 1;   // v204 칸 2.5m → 포탑 1칸 (v199 1m 칸 3×3)
     public static TowerBuilder Instance { get; private set; }
     private readonly List<Vector2Int> footTiles = new List<Vector2Int>();
     private readonly List<Vector2Int> placeTiles = new List<Vector2Int>();
@@ -308,7 +308,7 @@ public class TowerBuilder : MonoBehaviour
         if (instantiatedPreviews[currentTowerIndex] == null)
         {
             instantiatedPreviews[currentTowerIndex] = Instantiate(previewPrefabs[currentTowerIndex]);
-            TowerBaseShrink.Apply(instantiatedPreviews[currentTowerIndex]);   // v199 하부 3×3칸 크기
+            TowerBaseShrink.Apply(instantiatedPreviews[currentTowerIndex]);   // v204 하부 1칸 크기
             MakePreviewOnly(instantiatedPreviews[currentTowerIndex]);
         }
 
@@ -467,7 +467,8 @@ public class TowerBuilder : MonoBehaviour
         // ★ 포탑 머리 위 상태 표시 (이름 + 체력)
         TowerStatusBar.Attach(tower, towerData);
         // ★ 3D 외곽선이 모서리에서 끊기지 않도록 부드러운 노멀 준비 (같은 메쉬는 1회만 계산)
-        TowerBaseShrink.Apply(tower);   // v199 하부 몸체를 3×3칸에 맞게
+        TowerBaseShrink.Apply(tower);   // v204 하부 몸체를 1칸(2.5m)에 맞게
+        GroundTower(tower);             // v204 하부 바닥이 땅에 딱 닿게 (하부 메쉬 기준)
         OutlineNormals.Bake(tower);
         // ★ v126 TR 시리즈 긴급 전개: 하부 → 링 → 상부 순서로 하늘에서 떨어져 결합 (그동안 무적·작동 정지)
         TowerDrop.Play(tower);
@@ -490,6 +491,21 @@ public class TowerBuilder : MonoBehaviour
         if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, groundProbeHeight * 2f, groundMask, QueryTriggerInteraction.Ignore))
             return hit.point.y;
         return 0f;
+    }
+
+    // v204 포탑 하부(뿌리 메쉬) 바닥을 그 자리 땅 높이에 맞춤. 다른 렌더러(상태 바·부품 등)는 안 봄
+    public static void GroundTower(GameObject t)
+    {
+        if (t == null) return;
+        Renderer r = t.GetComponent<Renderer>();
+        if (r == null) return;
+        Vector3 p = t.transform.position;
+        int mask = ~LayerMask.GetMask("Mob", "Player", "Ignore Raycast", "UI", "Tower");
+        float ground = 0f, best = float.MinValue;
+        foreach (RaycastHit h in Physics.RaycastAll(new Vector3(p.x, p.y + 20f, p.z), Vector3.down, 60f, mask, QueryTriggerInteraction.Ignore))
+            if (!h.collider.transform.IsChildOf(t.transform) && h.point.y > best) { best = h.point.y; ground = h.point.y; }
+        p.y += ground - r.bounds.min.y;
+        t.transform.position = p;
     }
 
     // 오브젝트의 피벗에서 모델 바닥(렌더러 기준 가장 낮은 지점)까지의 높이

@@ -23,7 +23,7 @@ public static class FortLayout
     public static readonly List<(string name, Vector3 center, Vector2 half)> Zones = new List<(string, Vector3, Vector2)>();
     // v201 거점 입구 벽 자리 (slot 거점 x z 각도 길이). 고른 거점(FortBases)의 입구마다 처음 벽을 세움
     public static readonly List<(string zone, Vector3 pos, float yaw, float len)> Slots = new List<(string, Vector3, float, float)>();
-    public static Vector3 DefaultStart { get; private set; }   // 배치 파일의 player 줄 (C 요새 시작 자리)
+    public static Vector3 DefaultStart { get; private set; }   // 배치 파일의 player 줄 (v204 맵 가운데)
 
     public static int ZoneIndex(string name)
     {
@@ -31,7 +31,7 @@ public static class FortLayout
         return -1;
     }
 
-    // v201 고른 거점으로 시작 위치·기지 범위를 옮김 (FortBases.Select)
+    // 시작 위치·기지 범위 (v204 FortBases.Init: zone -1 = 거점 없음)
     public static void SetHome(int zone, Vector3 start)
     {
         if (zone >= 0 && zone < Zones.Count) { BaseCenter = Zones[zone].center; BaseHalf = Zones[zone].half; }
@@ -118,8 +118,8 @@ public static class FortLayout
             wm.defaultSpawnPoints = pts;
         }
 
-        // v201 고른 거점(지난 판에 고른 곳, 처음이면 C 요새)으로 시작 위치·입구 벽
-        FortBases.Select(FortBases.SavedChoice);
-        Debug.Log($"[요새 맵] 거점 {FortBases.HomeInfo.id} 시작 {PlayerStart}, 스폰 {Spawns.Count}곳, 입구 벽 {FortWall.All.Count}개");
+        // v204 거점 고르기 없음: 맵 가운데에서 시작, 처음 벽 없음, 거점 효과는 자리마다
+        FortBases.Init();
+        Debug.Log($"[요새 맵] 시작 {PlayerStart}, 스폰 {Spawns.Count}곳, 거점 {Zones.Count}곳");
     }
 }

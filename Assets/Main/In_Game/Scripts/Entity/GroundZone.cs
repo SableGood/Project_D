@@ -22,6 +22,11 @@ public class GroundZone : MonoBehaviour
     private static readonly Collider[] buf = new Collider[64];
     private static Mesh discMesh;
     private static Material discMat;
+    // v203 도트 그림 (TechFx): 끈끈이·껌 웅덩이 + 기포, 바나나 껍질(밟히면 튀어 오름), 불꽃, 연기 덩어리
+    private float nextFx, nextDecal, puddleYaw;
+    private int puddle;
+    private readonly List<int> peels = new List<int>();
+    private static MaterialPropertyBlock mpb;
 
     public static GroundZone Spawn(Kind kind, Vector3 pos, float radius, float duration, Transform owner)
     {
@@ -80,13 +85,56 @@ public class GroundZone : MonoBehaviour
         if (disc != null)
         {
             Color c = color; c.a *= fade * (kind == Kind.Smoke ? 0.8f + 0.2f * Mathf.Sin(now * 3f) : 1f);
-            var mpb = new MaterialPropertyBlock(); mpb.SetColor("_Color", c); disc.SetPropertyBlock(mpb);
+            if (mpb == null) mpb = new MaterialPropertyBlock();   // v203 매 프레임 새로 만들지 않음
+            mpb.SetColor("_Color", c); disc.SetPropertyBlock(mpb);
             float s = radius * 2f * (kind == Kind.Smoke ? 0.9f + 0.15f * k : 1f);
             disc.transform.localScale = new Vector3(s, s, 1f);
         }
+        ZoneFx(now);
         if (now < nextTick) return;
         nextTick = now + 0.25f;
         Tick();
+    }
+
+    private void ZoneFx(float now)
+    {
+        if (!TechFx.Enabled) return;
+        // 웅덩이: 장판 시간이 늘어나면(같은 자리에 또 맞음) 다시 깖
+        if ((kind == Kind.Sticky || kind == Kind.Gum) && now >= nextDecal)
+        {
+            nextDecal = now + 0.5f;
+            if (puddle == 0 || !TechFx.TryPos(puddle, out _))
+                puddle = TechFx.Decal("puddle", transform.position + Vector3.up * 0.05f, radius * 2.1f, kind == Kind.Sticky ? TechFx.Goo : TechFx.Gum,
+                    Mathf.Max(0.3f, until - now), puddleYaw);
+        }
+        if (now < nextFx || !TechFx.Ambient(transform.position, 0.6f)) return;
+        Vector2 o = Random.insideUnitCircle * radius * 0.8f;
+        Vector3 p = transform.position + new Vector3(o.x, 0.05f, o.y);
+        switch (kind)
+        {
+            case Kind.Fire: nextFx = now + 0.12f; TechFx.Flame(p, Random.Range(0.45f, 0.7f), Vector3.up * Random.Range(0.3f, 0.7f)); break;
+            case Kind.Smoke:
+                nextFx = now + 0.28f;
+                TechFx.Puff(p + Vector3.up * 0.4f, radius * Random.Range(0.7f, 1f), new Color(0.86f, 0.87f, 0.88f, 0.85f),
+                    Vector3.up * Random.Range(0.2f, 0.5f) + new Vector3(o.x, 0f, o.y) * 0.15f, 0.55f);
+                break;
+            case Kind.Sticky: nextFx = now + 0.45f; TechFx.Pop(p + Vector3.up * 0.1f, Random.Range(0.35f, 0.5f), TechFx.Goo, Vector3.up * 0.3f); break;
+            case Kind.Gum: nextFx = now + 0.6f; TechFx.Pop(p + Vector3.up * 0.15f, Random.Range(0.5f, 0.8f), TechFx.Gum, Vector3.up * 0.25f); break;
+            default: nextFx = now + 999f; break;
+        }
+    }
+
+    // 바나나: 밟힌 껍질(가장 가까운 것)이 빙글빙글 튀어 오름. 껍질이 다 떨어졌으면 발밑에서
+    private void SlipFx(Vector3 at)
+    {
+        if (!TechFx.Enabled) return;
+        int best = -1; float bd = float.MaxValue; Vector3 bp = at;
+        for (int i = 0; i < peels.Count; i++)
+            if (TechFx.TryPos(peels[i], out Vector3 pp)) { float d = (pp - at).sqrMagnitude; if (d < bd) { bd = d; best = i; bp = pp; } }
+        if (best >= 0) { TechFx.Kill(peels[best]); peels.RemoveAt(best); }
+        else bp = new Vector3(at.x, transform.position.y, at.z);
+        TechFx.Toss("peel", bp + Vector3.up * 0.2f, new Vector3(Random.Range(-1.5f, 1.5f), 6f, Random.Range(-1.5f, 1.5f)), 0.42f, Color.white, 1.1f,
+            Random.Range(-900f, 900f), transform.position.y, 0.3f);
     }
 
     private void Tick()
@@ -103,7 +151,7 @@ public class GroundZone : MonoBehaviour
             if (tripStun > 0f && tripped.Add(h))
             {
                 StatusEffects.Apply(h, StatusType.Stun, 0f, tripStun);
-                HitEffects.Spark(h.transform.position + Vector3.up * 0.6f, Vector3.up * 2f, new Color(1f, 0.92f, 0.3f), 0.18f, 0.35f, 6f);
+                SlipFx(h.transform.position);
             }
         }
         if (playerSlow > 0f && GameManager.Instance != null && GameManager.Instance.playerTransform != null)
@@ -133,26 +181,23 @@ public class GroundZone : MonoBehaviour
         disc.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         disc.receiveShadows = false;
 
-        if (kind == Kind.Banana || kind == Kind.Gum)
+        // v203 원판은 범위 표시만 (옅게), 모양은 TechFx 도트 그림이 맡음
+        if (TechFx.Enabled)
         {
-            int count = kind == Kind.Banana ? 4 : 3;
-            for (int i = 0; i < count; i++)
+            float mul = kind == Kind.Sticky || kind == Kind.Gum ? 0.35f : kind == Kind.Smoke ? 0.45f : kind == Kind.Fire ? 0.6f : 0.4f;
+            color.a *= mul;
+        }
+        puddleYaw = Random.Range(0f, 360f);
+        // 바나나 껍질: 가운데에서 사방으로 튀어 나가 바닥에 눕고, 밟히면 튀어 오름
+        if (kind == Kind.Banana && TechFx.Enabled)
+        {
+            for (int i = 0; i < 4; i++)
             {
-                GameObject b = GameObject.CreatePrimitive(kind == Kind.Banana ? PrimitiveType.Cube : PrimitiveType.Sphere);
-                Destroy(b.GetComponent<Collider>());
-                b.layer = 2;
-                b.transform.SetParent(transform, false);
-                Vector2 o = Random.insideUnitCircle * radius * 0.7f;
-                b.transform.localPosition = new Vector3(o.x, 0.08f, o.y);
-                b.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-                b.transform.localScale = kind == Kind.Banana ? new Vector3(0.36f, 0.05f, 0.12f) : new Vector3(0.3f, 0.12f, 0.3f);
-                Renderer r = b.GetComponent<Renderer>();
-                r.sharedMaterial = discMat;
-                var mpb = new MaterialPropertyBlock();
-                mpb.SetColor("_Color", kind == Kind.Banana ? new Color(1f, 0.88f, 0.2f, 1f) : new Color(1f, 0.55f, 0.8f, 1f));
-                r.SetPropertyBlock(mpb);
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                decor.Add(b);
+                Vector2 o = Random.insideUnitCircle * radius * 0.75f;
+                Vector3 v = new Vector3(o.x, 0f, o.y) * 2.2f + Vector3.up * Random.Range(3f, 4.5f);
+                int id = TechFx.Sprite("peel", transform.position + Vector3.up * 0.5f, 0.42f).Vel(v).Grav(14f).Spin(Random.Range(-400f, 400f))
+                    .Stick(transform.position.y).Life(Mathf.Max(0.5f, until - Time.time)).Fade(0f, 0.12f).Go();
+                if (id != 0) peels.Add(id);
             }
         }
     }

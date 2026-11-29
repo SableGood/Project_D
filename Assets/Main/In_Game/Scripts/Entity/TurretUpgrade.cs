@@ -4,7 +4,8 @@ using UnityEngine;
 // v176 포탑 강화 → v194 A/B 시안 → v200 포탑 테크 트리 (TurretTree + TurretParts + TurretTech)
 //  1단계(지을 때) → 2단계 두 갈래 → 3단계 두 갈래 → 4단계 완성형. 포탑을 고르고 E(첫 갈래)·F(두 번째 갈래)
 //  - 능력치: 노드의 공격력·연사·사거리·체력 배율을 단계마다 곱함 (체력 비율 유지)
-//  - 모양: 단계마다 머리가 조금씩 커지고(StageScale) 갈래 색이 진해짐(StageTint) + 노드별 부품(TurretParts)
+//  - 모양: 단계마다 머리가 조금씩 커짐(StageScale) + 노드별 부품(TurretParts)
+//    v204 갈래 색(StageTint) 없앰 → 머리는 계열 색 그대로, 부품도 계열 색 명암 (익살 포탑만 원래 색)
 //  - 기믹: TurretTech (노드의 '기믹' 칸)
 //  - 풀로 돌아갈 때(비활성) 모양을 되돌리고 부품을 지우고 이 컴포넌트를 지움 → 다시 지으면 1단계
 //    (무기·체력·지원 범위는 TurretAI/SupportTower.OnEnable이 데이터로 다시 채움)
@@ -12,7 +13,7 @@ using UnityEngine;
 public class TurretUpgrade : MonoBehaviour
 {
     public static readonly float[] StageScale = { 1f, 1f, 1.06f, 1.12f, 1.2f };
-    public static readonly float[] StageTint = { 0f, 0f, 0.22f, 0.36f, 0.5f };
+    public static readonly float[] StageTint = { 0f, 0f, 0f, 0f, 0f };   // v204 0 = 갈래 색 안 입힘 (예전 0.22·0.36·0.5)
 
     public string NodeCode { get; private set; }
     public TurretNode Node => TurretTree.Get(NodeCode);
@@ -109,7 +110,7 @@ public class TurretUpgrade : MonoBehaviour
         ClearVisual();
         BuildVisual(n);
         if (tech != null) tech.Configure(n);
-        if (ai != null) ai.RefreshAimAxis();
+        if (ai != null) { ai.RefreshAimAxis(); ai.RefreshCasing(); }   // v203 탄피 종류도 새 단계에 맞게
         if (TowerBuilder.Instance != null) TowerBuilder.Instance.RefreshBounds(gameObject);
         if (TryGetComponent(out TowerStatusBar bar)) bar.Relabel(n.name);   // v202 이름표도 새 단계 이름·높이로
     }
@@ -292,10 +293,11 @@ public class TurretUpgrade : MonoBehaviour
             int col = i < 6 ? i : i - 5, row = i < 6 ? 0 : 1;
             TurretNode target = Layout[i] == "1" ? null : (byLabel.TryGetValue(Layout[i], out TurretNode tn) ? tn : null);
             if (Layout[i] != "1" && target == null) continue;
-            Vector3 pos = origin + forward * (7f + row * 4.6f) + right * ((col - 2.5f) * 4.6f);
+            Vector3 pos = origin + forward * (6f + row * 3.5f) + right * ((col - 2.5f) * 3.5f);   // v204 하부가 작아져 간격 4.6 → 3.5
             GameObject t = Instantiate(prefab, pos, Quaternion.LookRotation(forward));
             t.name = prefab.name + " (진열 " + Layout[i] + ")";
             TowerBaseShrink.Apply(t);
+            TowerBuilder.GroundTower(t);   // v204 진열도 땅에 붙임 (플레이어 높이로 두면 뜨거나 묻힘)
             showcase.Add(t);
             if (target == null) continue;
             // 1단계 → 목표까지 차례로 (해금·비용 무시)

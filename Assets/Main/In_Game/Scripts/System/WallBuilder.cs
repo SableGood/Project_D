@@ -2,7 +2,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-// v172 벽 건설 (X): 1m 타일 위에 3×1칸 벽 (나무 벽부터, FortWall)
+// v172 벽 건설 (X): 타일 위에 벽 (나무 벽부터, FortWall). v204 칸 2.5m → 벽 1칸 (지형 입구도 1칸)
 //  - X = 켜기/끄기 · 우클릭 = 90도 돌리기 · 좌클릭 = 짓기 · Esc·1~5(포탑) = 취소
 //  - 벽은 처음 요새 입구 벽을 포함해 FortWall.MaxWalls(2)개까지. 더 지으려면 벽을 골라 G로 철거
 //  - 비용 = 나무 벽 값 (직업 포탑 할인 적용). 짓는 자리 위에 몹이 있으면 못 지음
@@ -10,10 +10,11 @@ public class WallBuilder : MonoBehaviour
 {
     public static WallBuilder Instance { get; private set; }
     public static KeyCode Key = KeyCode.X;
-    public const int WallTiles = 3;
+    public const int WallTiles = 1;   // v204 3 → 1 (칸이 2.5m)
     public bool Active { get; private set; }
     public static bool BlocksFiring => Instance != null && (Instance.Active || Instance.waitRelease);
-    public static int Cost => Mathf.Max(1, Mathf.RoundToInt(Jobs.TurretPrice(FortWall.Levels[0].cost) * FortBases.WallCostMul));   // v201 B 폐허 자재 -30%
+    public static int Cost => CostAt(new Vector3(9999f, 0f, 9999f));   // 기본 값 (HUD 표시)
+    public static int CostAt(Vector3 p) => Mathf.Max(1, Mathf.RoundToInt(Jobs.TurretPrice(FortWall.Levels[0].cost) * FortBases.WallCostMulAt(p)));   // v204 B 폐허 안이면 -30%
     public static int Count { get { int n = 0; foreach (FortWall w in FortWall.All) if (w != null) n++; return n; } }
 
     private float yaw;
@@ -84,7 +85,8 @@ public class WallBuilder : MonoBehaviour
         bool inRange = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(c.x, c.z)) <= far;
         bool spaceOk = BuildGrid.AllFree(tiles) && !MobInside(c, alongX);
         bool countOk = Count < FortWall.MaxWalls;
-        bool gold = GoldManager.Instance == null || GoldManager.Instance.CanAfford(Cost);
+        int cost = CostAt(c);
+        bool gold = GoldManager.Instance == null || GoldManager.Instance.CanAfford(cost);
         bool ok = inRange && spaceOk && countOk && gold;
 
         ghost.transform.SetPositionAndRotation(c + Vector3.up * FortWall.Height * 0.5f, Quaternion.Euler(0f, yaw, 0f));
@@ -99,15 +101,15 @@ public class WallBuilder : MonoBehaviour
             if (!countOk) { AugmentManager.Toast($"벽은 {FortWall.MaxWalls}개까지 지을 수 있어요 · 벽 우클릭 → G로 철거"); return; }
             if (!inRange) { AugmentManager.Toast("너무 멀어요 · 가까이 가서 지으세요"); return; }
             if (!spaceOk) { AugmentManager.Toast("여기는 지을 수 없어요"); return; }
-            if (GoldManager.Instance != null && !GoldManager.Instance.TrySpend(Cost)) { GoldManager.Instance.NotifyShort(Cost); return; }
-            FortWall.Add(c, yaw, WallTiles * BuildGrid.Tile, true, Cost);
+            if (GoldManager.Instance != null && !GoldManager.Instance.TrySpend(cost)) { GoldManager.Instance.NotifyShort(cost); return; }
+            FortWall.Add(c, yaw, WallTiles * BuildGrid.Tile, true, cost);
             Cancel();
         }
     }
 
     private static bool MobInside(Vector3 c, bool alongX)
     {
-        float l = WallTiles * BuildGrid.Tile * 0.5f, t = BuildGrid.Tile * 0.5f;   // v175 벽 자리(3×1칸)만 검사
+        float l = WallTiles * BuildGrid.Tile * 0.5f, t = BuildGrid.Tile * 0.5f;   // v175 벽 자리만 검사
         Vector3 half = new Vector3(alongX ? l : t, FortWall.Height * 0.5f, alongX ? t : l);
         return Physics.CheckBox(c + Vector3.up * FortWall.Height * 0.5f, half, Quaternion.identity, LayerMask.GetMask("Mob"), QueryTriggerInteraction.Ignore);
     }

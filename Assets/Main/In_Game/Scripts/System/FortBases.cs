@@ -1,16 +1,15 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// v201 거점 고르기 + 지형 효과 (거점 후보 배치 시안 4안 → 실제 적용)
-//  - 출동 준비 화면에서 W·S(↑↓)로 거점 A~E를 고름 → 카메라가 그 거점을 비추고, 시작 위치·처음 입구 벽이 그곳으로
-//  - 처음 입구 벽: 거점의 입구마다 하나 (A·B는 입구 2개 → 벽 2개, 나머지는 1개). 벽은 모두 합쳐 FortWall.MaxWalls개까지
-//  - 지형 효과 (고른 거점에만)
+// v201 거점 A~E 지형 효과. v204 거점 고르기 없앰 → 맵 가운데에서 시작, 처음 벽 없음 (X로 직접 지음)
+//  - 효과는 늘 켜져 있고 그 거점 자리에서만 (벽은 벽이 선 자리, 피해 감소는 플레이어가 선 자리)
+//  - 플레이어가 거점에 들어가면 이름·효과를 한 번 알려 줌
+//  - 지형 효과
 //      A 서쪽 협곡   길목: 입구 앞에서 몹 이동 속도 -20%
 //      B 남서 폐허   폐허 자재: 벽 짓기·강화·수리 비용 -30% (FortWall·WallBuilder)
 //      C 남쪽 요새   해자: 뒤와 옆이 물이라 몹이 입구로만 옴 (지형 그대로, 따로 효과 없음)
 //      D 남동 바위굴 은신처: 거점 안에서 받는 피해 -20% (맞은 만큼 일부를 바로 채움)
 //      E 동쪽 바위 요새 바위 기둥: 벽 체력 +50% (FortWall)
-//  - 고른 거점은 다음 판에도 기억 (PlayerPrefs)
 public class FortBases : MonoBehaviour
 {
     public class Info
@@ -33,53 +32,29 @@ public class FortBases : MonoBehaviour
                    pros = "벽이 잘 안 무너져 혼자서도 오래 버팀", cons = "포탑 자리가 가장 좁음. 2시 스폰과 가까움", jobs = "헬스 중독자" },
     };
 
-    public const string PrefKey = "ProjectD_FortBase";
-    public const int DefaultIndex = 2;   // C 남쪽 요새
     public static float ChokeSlow = 0.2f, ChokeRadius = 2.6f, DenDamageCut = 0.2f;
 
-    public static int Home { get; private set; } = DefaultIndex;
-    public static Info HomeInfo => All[Mathf.Clamp(Home, 0, All.Length - 1)];
-    public static float WallCostMul => FortLayout.Active && HomeInfo.id == "B" ? 0.7f : 1f;
-    public static float WallHpMul => FortLayout.Active && HomeInfo.id == "E" ? 1.5f : 1f;
-    public static int SavedChoice => Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, DefaultIndex), 0, All.Length - 1);
+    public static bool At(string id, Vector3 p, float margin = 0.3f)
+    {
+        if (!FortLayout.Active) return false;
+        int z = FortLayout.ZoneIndex(id);
+        return z >= 0 && FortLayout.InZone(z, p, margin);
+    }
+    public static float WallCostMulAt(Vector3 p) => At("B", p) ? 0.7f : 1f;   // B 폐허 자재
+    public static float WallHpMulAt(Vector3 p) => At("E", p) ? 1.5f : 1f;     // E 바위 기둥
 
     private static FortBases runner;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { Home = DefaultIndex; runner = null; }
+    private static void ResetStatics() { runner = null; }
 
-    // 거점 고르기: 시작 위치 + 처음 입구 벽 (게임 시작 전·출동 준비 화면에서)
-    public static void Select(int index)
+    // v204 시작: 맵 가운데(배치 파일 player 줄), 벽 없음. 효과는 모든 거점에서 늘 켜짐
+    public static void Init()
     {
-        Home = Mathf.Clamp(index, 0, All.Length - 1);
-        PlayerPrefs.SetInt(PrefKey, Home);
         if (!FortLayout.Active) return;
-        string id = HomeInfo.id;
-        int z = FortLayout.ZoneIndex(id);
-        Vector3 start = id == "C" || z < 0 ? FortLayout.DefaultStart : FortLayout.Zones[z].center;
-        FortLayout.SetHome(z, start);
-
-        // 처음 입구 벽: C는 배치 파일의 wall 줄, 나머지는 그 거점의 slot 줄
-        bool first = true;
-        if (id == "C" || z < 0)
-        {
-            FortWall.Create(FortLayout.WallPos, FortLayout.WallYaw, FortLayout.WallLength);
-        }
-        else
-        {
-            foreach (var s in FortLayout.Slots)
-            {
-                if (s.zone != id) continue;
-                if (first) FortWall.Create(s.pos, s.yaw, s.len);
-                else if (FortWall.All.Count < FortWall.MaxWalls) FortWall.Add(s.pos, s.yaw, s.len, false, 0);
-                first = false;
-            }
-            if (first) FortWall.Create(FortLayout.WallPos, FortLayout.WallYaw, FortLayout.WallLength);   // slot이 없으면 예전 자리
-        }
-
-        if (runner == null)
-        {
-            runner = new GameObject("FortBases").AddComponent<FortBases>();
-        }
+        FortLayout.SetHome(-1, FortLayout.DefaultStart);
+        for (int i = FortWall.All.Count - 1; i >= 0; i--) if (FortWall.All[i] != null) Destroy(FortWall.All[i].gameObject);
+        FortWall.All.Clear();
+        if (runner == null) runner = new GameObject("FortBases").AddComponent<FortBases>();
         runner.Rebuild();
     }
 
@@ -98,7 +73,6 @@ public class FortBases : MonoBehaviour
         chokes.Clear();
         foreach (LineRenderer lr in marks) if (lr != null) Destroy(lr.gameObject);
         marks.Clear();
-        if (HomeInfo.id != "A") return;
         int z = FortLayout.ZoneIndex("A");
         if (z < 0) return;
         Vector3 c = FortLayout.Zones[z].center;
@@ -107,16 +81,19 @@ public class FortBases : MonoBehaviour
             if (s.zone != "A") continue;
             Vector3 outward = s.pos - c; outward.y = 0f;
             if (outward.sqrMagnitude < 0.01f) outward = Vector3.forward;
-            Vector3 p = s.pos + outward.normalized * 2.2f;
+            Vector3 p = s.pos + outward.normalized * BuildGrid.Tile;   // 입구 한 칸 바깥
             chokes.Add(p);
             marks.Add(Ring(p, ChokeRadius));
         }
     }
 
+    private int lastZone = -2;
+
     void Update()
     {
-        if (chokes.Count == 0 || Time.time < nextTick) return;
+        if (Time.time < nextTick) return;
         nextTick = Time.time + 0.3f;
+        ZoneNotice();
         int mask = LayerMask.GetMask("Mob");
         foreach (Vector3 p in chokes)
         {
@@ -128,11 +105,22 @@ public class FortBases : MonoBehaviour
     // D 은신처: 거점 안의 플레이어가 맞으면 일부를 바로 채움
     private void OnAnyDamaged(Health victim, float damage, Transform attacker)
     {
-        if (victim == null || damage <= 0f || victim.IsDead || HomeInfo.id != "D" || Health.DotTick) return;
+        if (victim == null || damage <= 0f || victim.IsDead || Health.DotTick) return;
         if (victim.GetComponent<PlayerController>() == null) return;
-        int z = FortLayout.ZoneIndex("D");
-        if (z < 0 || !FortLayout.InZone(z, victim.transform.position, 0.5f)) return;
+        if (!At("D", victim.transform.position, 0.5f)) return;
         victim.Heal(damage * DenDamageCut);
+    }
+
+    // 거점에 들어가면 이름·효과 안내 (거점 고르기 화면 대신)
+    private void ZoneNotice()
+    {
+        Transform pl = GameManager.Instance != null ? GameManager.Instance.playerTransform : null;
+        if (pl == null) return;
+        int found = -1;
+        for (int i = 0; i < All.Length; i++) if (At(All[i].id, pl.position, -0.5f)) { found = i; break; }
+        if (found == lastZone) return;
+        if (found >= 0 && lastZone != -2) AugmentManager.Toast($"거점 {All[found].id} {All[found].name} · {All[found].effect}");
+        lastZone = found;
     }
 
     // 바닥에 옅은 주황 원 (길목 표시)

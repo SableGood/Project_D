@@ -9,7 +9,7 @@ using UnityEngine;
 //  - 미리보기·실제 포탑 모두. 풀에서 재사용돼도 이미 줄인 메쉬면 다시 줄이지 않음
 public static class TowerBaseShrink
 {
-    public static float Scale = 1.425f;
+    public static float Scale = 1.2f;   // v204 1칸 2.5m: 원래 2m × 1.2 = 2.4m (v199 1.425와 원래 1.0의 중간)
     private static readonly Dictionary<Mesh, Mesh> cache = new Dictionary<Mesh, Mesh>();
     private static readonly HashSet<Mesh> shrunk = new HashSet<Mesh>();
 

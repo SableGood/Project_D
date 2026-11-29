@@ -65,7 +65,7 @@ for code,nd in out['nodes'].items():
     for c in nd['copy']: u['copy'].append(dict(mesh=c['mesh']))
     U['nodes'].append(u)
 su=json.dumps(U,separators=(',',':'),ensure_ascii=False)
-OUT=os.path.join(geo.ROOT,'Resources','TurretParts','TurretParts.json')
+OUT=os.environ.get('PD_PARTS_OUT') or os.path.join(geo.ROOT,'Resources','TurretParts','TurretParts.json')   # v204 다른 곳에 쓸 때
 os.makedirs(os.path.dirname(OUT),exist_ok=True)
 open(OUT,'w',encoding='utf-8').write(su); print('unity json',len(su)/1e6,'MB →',OUT)
 print(len(s)/1e6,'MB')

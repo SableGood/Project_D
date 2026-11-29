@@ -465,3 +465,6 @@ m.add(box((0,1.25,0.235),(0.62,1.25,0.01),plate(DRED)))
 m.add(box((0,1.9,0),(0.66,0.06,0.5),plate(DRED)))
 m.add(box((0,0.7,-0.24),(0.3,0.08,0.04),plain(BLACK)))
 node('TR0522X','TR050',hide=['TR050_Top'],root=m)
+# v204 색 통일 (계열 색 명암, 익살 포탑 제외)
+import style
+style.apply(N)

@@ -1,4 +1,4 @@
-"""Fort map generator: Fort_Field.png, Fort_Height.bytes (depth + raise), Fort_Layout.txt
+"""v204 Fort map generator: Fort_Field.png, Fort_Height.bytes (depth + raise), Fort_Layout.txt
 World: origin = map centre, +x east, +z north. Units metres.
 """
 import numpy as np, struct
@@ -17,36 +17,22 @@ MAXDEPTH = 0.8
 CLIFF = 1.3                    # cliff height (m) (v159 2.6 -> 1.3)
 
 # ---- layout ----
-# v172 1m 타일에 맞춤: 칸 가운데 = 정수 좌표, 칸 경계 = .5 (BuildGrid). 절벽·해자·벽 자리 모두 칸 경계에 딱 맞게
-# v171 4안: 요새(C)를 남쪽 가운데로 (해자가 바깥 물과 이어짐), 거점 A·B·D·E는 아래쪽 반원, 몹 스폰은 위쪽 10시~2시
-BASE_C = np.array([0.0, -19.5])
-IN_HX, IN_HZ = 6.5, 5.0        # 안쪽 = 칸 x -6..6, z -24..-15
-RING = 2.6                     # ring thickness
-GAP = 3.0                      # entrance width (칸 x -1..1)
-WALL_LEN = 3.0
-OUTCROPS = [(-20.0, 13.5, 2.6), (21.0, 12.0, 2.4), (-31.0, -4.5, 2.2), (26.0, -12.0, 2.4),
-            (-10.5, 21.0, 1.6), (10.0, 22.5, 1.8), (-33.0, 13.0, 1.5), (34.0, 5.0, 1.6),
-            (-24.0, -20.0, 2.0), (18.0, -22.0, 1.8)]
-SPAWNS = [(-37.0, 18.0), (-17.0, 25.5), (0.0, 26.0), (17.0, 25.5), (37.0, 18.0)]   # 위쪽 10시~2시
-# 거점 (이름, 가운데 x z, 반가로, 반세로) — 칸 경계 기준 바깥 둘레
-ZONES = [('A', -31.0, 4.5, 6.5, 6.0), ('B', -32.0, -17.5, 5.5, 7.0), ('C', 0.0, -19.5, 6.5, 5.0),
-         ('D', 28.0, -20.5, 5.5, 4.0), ('E', 31.5, 3.0, 5.0, 5.5)]
-# 거점 입구 벽 자리 (거점, x, z, 각도, 길이) — 0 = 동서로 놓인 벽, 90 = 남북. 입구는 3칸
-SLOTS = [('A', -32.0, 10.0, 0, 3.0), ('A', -25.0, 4.0, 90, 3.0), ('B', -33.0, -11.0, 0, 3.0), ('B', -27.0, -15.0, 90, 3.0),
-         ('D', 29.0, -17.0, 0, 3.0), ('E', 27.0, 3.0, 90, 3.0)]
-# 새 절벽: 칸 범위 (x0, z0, x1, z1) 양끝 포함 — 1칸 두께, 입구 3칸은 비움
-RECTS = [
-    # A 서쪽 협곡: 칸 x -37..-25, z -1..10 / 입구 북(x -33..-31) · 동(z 3..5)
-    (-37, 10, -34, 10), (-30, 10, -25, 10), (-25, 6, -25, 9), (-25, -1, -25, 2), (-37, -1, -26, -1), (-37, 0, -37, 9),
-    # B 남서 폐허: 칸 x -37..-27, z -24..-11 / 입구 북(x -34..-32) · 동(z -16..-14)
-    (-37, -11, -35, -11), (-31, -11, -27, -11), (-27, -13, -27, -12), (-27, -24, -27, -17), (-36, -24, -28, -24), (-37, -24, -37, -12),
-    # D 남동 바위굴: 칸 x 23..33, z -24..-17 / 입구 북(x 28..30)
-    (23, -17, 27, -17), (31, -17, 33, -17), (33, -24, 33, -18), (23, -24, 32, -24), (23, -23, 23, -18),
-    # E 동쪽 바위 요새: 칸 x 27..36, z -2..8 / 입구 서(z 2..4)
-    (27, 5, 27, 8), (27, -2, 27, 1), (28, 8, 36, 8), (28, -2, 36, -2), (36, -1, 36, 7),
-]
-
-
+# v204 칸 2.5m (BuildGrid.Tile): 칸 가운데 = 2.5의 배수, 칸 경계 = 2.5k ± 1.25. 포탑 1칸, 벽 1칸, 지형 입구 1칸
+#  - 거점 벽(절벽)은 1칸 두께로 칸에 딱 맞게 (네모), 해안·해자 바깥쪽·바위는 자연스러운 곡선 (칸에 안 맞춤)
+#  - 거점 고르기 없음 → 플레이어는 맵 가운데에서 시작
+T = 2.5
+def tc(i): return i * T                      # 칸 가운데
+BASE_C = np.array([0.0, -18.75])             # C 요새 안쪽: 칸 x -2..2, z -9..-6 (5×4칸)
+IN_HX, IN_HZ = 2.5 * T, 2.0 * T
+OUTCROPS = [(-20.0, 13.5, 2.6), (21.0, 13.0, 2.4), (-34.5, -5.0, 1.5), (18.5, -9.5, 2.0),
+            (-10.5, 21.0, 1.6), (10.0, 22.0, 1.8), (-36.0, 15.5, 1.4), (-17.0, -22.0, 1.8),
+            (16.0, -22.0, 1.8), (-12.0, 4.0, 1.2), (12.0, -3.5, 1.2)]
+SPAWNS = [(-37.0, 18.0), (-17.0, 24.5), (0.0, 24.5), (17.0, 24.5), (37.0, 18.0)]   # 위쪽 10시~2시
+PLAYER = (0.0, 0.0)
+# 거점 칸 범위 (이름, i0, j0, i1, j1) — 벽 포함 바깥 둘레. 입구 = 벽 줄의 1칸 (거점, i, j, 각도)
+BASES = [('A', -14, 0, -9, 4), ('B', -14, -9, -10, -4), ('D', 9, -9, 14, -6), ('E', 10, 0, 14, 4)]
+GATES = [('A', -12, 4, 0), ('A', -9, 2, 90), ('B', -12, -4, 0), ('B', -10, -6, 90), ('D', 11, -6, 0), ('E', 10, 2, 90)]
+C_GATE = ('C', 0, -5, 0)
 def coords(nx, nz):
     x = (np.arange(nx) / (nx - 1) - 0.5) * W
     z = (np.arange(nz) / (nz - 1) - 0.5) * H
@@ -70,30 +56,33 @@ def rrect_sd(X, Z, cx, cz, hx, hz, r):
 
 def fields(nx, nz, noise_scale):
     X, Z = coords(nx, nz)
-    # land: rounded rect inset 3m with wobble
+    # 땅: 가장자리 3m 안쪽 둥근 네모 + 흔들림 (해안선 곡선)
     wob = smooth_noise((nz, nx), 6 * noise_scale, 1) * 0.45 + smooth_noise((nz, nx), 2 * noise_scale, 2) * 0.12
     land_sd = rrect_sd(X, Z, 0, 0, W / 2 - 3.0, H / 2 - 3.0, 4.0) + wob
-    # cliffs
     cwob = smooth_noise((nz, nx), 3 * noise_scale, 3) * 0.18
-    # v171 해자 남쪽을 맵 밖까지 늘려 바깥 물과 이어지게
-    ring_out = rrect_sd(X, Z, BASE_C[0], BASE_C[1] - 3.0, IN_HX + RING, IN_HZ + RING + 3.0, 3.0)
-    ring_in = rrect_sd(X, Z, BASE_C[0], BASE_C[1], IN_HX, IN_HZ, 1.5)
-    ring = np.maximum(ring_out + cwob, -(ring_in - cwob * 0.3))   # inside ring band if < 0
-    gap = (np.abs(X - BASE_C[0]) < GAP / 2) & (Z > BASE_C[1])
-    ring = np.where(gap, np.maximum(ring, 0.5), ring)
-    moat_sd = ring                     # v154 기지 둘레 = 해자 (물). 입구만 땅 다리
-    cliff_sd = np.full_like(ring, 9.0)
+    # C 해자: 안쪽 가장자리는 칸 경계에 딱 (네모), 바깥쪽은 둥글고 흔들림. 남쪽은 바다와 이어짐. 입구 1칸은 땅 다리
+    ring_out = rrect_sd(X, Z, BASE_C[0], BASE_C[1] - 3.0, IN_HX + T + 0.5, IN_HZ + T + 3.5, 2.5) + cwob * 1.5
+    ring_in = rrect_sd(X, Z, BASE_C[0], BASE_C[1], IN_HX, IN_HZ, 0.0)
+    moat_sd = np.maximum(ring_out, -ring_in)
+    gx = tc(C_GATE[1])
+    gap = (np.abs(X - gx) < T / 2) & (Z > BASE_C[1])
+    moat_sd = np.where(gap, np.maximum(moat_sd, 0.5), moat_sd)
+    # 바위: 둥근 덩어리 (칸에 안 맞춤)
+    rock_sd = np.full_like(X, 9.0)
     for i, (cx, cz, r) in enumerate(OUTCROPS):
         ang = np.arctan2(Z - cz, X - cx)
-        rr = r * (1 + 0.22 * np.sin(3 * ang + i) + 0.12 * np.sin(5 * ang + 2 * i))
-        sd = np.hypot(X - cx, Z - cz) - rr + cwob
-        cliff_sd = np.minimum(cliff_sd, sd)
-    # v172 거점 둘레 새 절벽: 칸 경계에 딱 맞는 네모 (흔들림 없음)
-    for (x0, z0, x1, z1) in RECTS:
-        cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-        hx, hz = (abs(x1 - x0) + 1) / 2, (abs(z1 - z0) + 1) / 2
-        cliff_sd = np.minimum(cliff_sd, rrect_sd(X, Z, cx, cz, hx, hz, 0.0))
-    return X, Z, land_sd, cliff_sd, moat_sd
+        rr = r * (1 + 0.14 * np.sin(3 * ang + i) + 0.07 * np.sin(5 * ang + 2 * i))
+        rock_sd = np.minimum(rock_sd, np.hypot(X - cx, Z - cz) - rr + cwob * 0.6)
+    # 거점 벽: 칸 경계에 딱 맞는 1칸 두께 네모, 입구 칸만 비움
+    wall = np.zeros(X.shape, bool)
+    for (_, i0, j0, i1, j1) in BASES:
+        outer = rrect_sd(X, Z, tc((i0 + i1) / 2), tc((j0 + j1) / 2), (i1 - i0 + 1) * T / 2, (j1 - j0 + 1) * T / 2, 0.0)
+        inner = rrect_sd(X, Z, tc((i0 + i1) / 2), tc((j0 + j1) / 2), (i1 - i0 - 1) * T / 2, (j1 - j0 - 1) * T / 2, 0.0)
+        wall |= (outer < -1e-4) & (inner > 1e-4)
+    for (_, gi, gj, _) in GATES:
+        gate = (np.abs(X - tc(gi)) < T / 2 + 1e-4) & (np.abs(Z - tc(gj)) < T / 2 + 1e-4)
+        wall &= ~gate
+    return X, Z, land_sd, rock_sd, wall, moat_sd
 
 
 def seg_sd(X, Z, x1, z1, x2, z2, t):
@@ -103,40 +92,16 @@ def seg_sd(X, Z, x1, z1, x2, z2, t):
 
 
 # ================= grid =================
-X, Z, land_sd, cliff_sd, moat_sd = fields(GW, GH, 1.0 / (W / CELL / 224))
-depth = np.clip(land_sd / 1.2, 0, 1) * MAXDEPTH          # water outside the land rect
-depth = np.maximum(depth, np.clip(-moat_sd / 0.7, 0, 1) * MAXDEPTH)   # v154 해자
-raise_ = (cliff_sd < 0).astype(float)
-raise_[depth > 0.01] = 0
-
-# v175 칸에 맞추기: 1m 칸마다 물 / 절벽 / 땅 중 하나로 (칸 가운데 값으로 정함). 바위·해안·해자 모두 칸 경계에 딱 맞음
-#  격자 점이 칸 경계 위에 있으면 닿은 칸이 모두 같은 종류일 때만 그 종류 → 이웃 땅 칸은 깨끗하게 남음
-def tile_index(v):
-    a = np.ceil(v - 0.5 - 1e-6).astype(int); b = np.floor(v + 0.5 + 1e-6).astype(int)
-    return a, b
-TXS = np.arange(-int(W / 2), int(W / 2) + 1); TZS = np.arange(-int(H / 2), int(H / 2) + 1)
-def at(arr, x, z):
-    return arr[int(round((z + H / 2) / CELL)), int(round((x + W / 2) / CELL))]
-water_t = np.array([[at(depth, x, z) > 0.01 for x in TXS] for z in TZS])
-cliff_t = np.array([[at(raise_, x, z) > 0 and not at(depth, x, z) > 0.01 for x in TXS] for z in TZS])
-def all_touch(T, outside):
-    ax, bx = tile_index(X[0, :]); az, bz = tile_index(Z[:, 0])
-    def get(zi, xi):
-        zz = zi[:, None] - TZS[0]; xx = xi[None, :] - TXS[0]
-        ok = (zz >= 0) & (zz < len(TZS)) & (xx >= 0) & (xx < len(TXS))
-        v = np.full(ok.shape, outside)
-        v[ok] = T[np.clip(zz, 0, len(TZS) - 1), np.clip(xx, 0, len(TXS) - 1)][ok]
-        return v
-    return get(az, ax) & get(az, bx) & get(bz, ax) & get(bz, bx)
-water_pt = all_touch(water_t, True)
-cliff_pt = all_touch(cliff_t, False)
-depth = np.where(water_pt, np.maximum(depth, 0.3 * MAXDEPTH), 0.0)
-raise_ = cliff_pt.astype(float)
-raise_[water_pt] = 0
-print('tiles: water', int(water_t.sum()), 'cliff', int(cliff_t.sum()), 'land', int((~water_t & ~cliff_t).sum()))
-# top variation
-top = CLIFF + smooth_noise(raise_.shape, 4, 9) * 0.1
-raise_h = raise_ * top
+X, Z, land_sd, rock_sd, wall, moat_sd = fields(GW, GH, 1.0 / (W / CELL / 224))
+depth = np.clip(land_sd / 1.2, 0, 1) * MAXDEPTH          # 바깥 바다 (곡선)
+depth = np.maximum(depth, np.clip(-moat_sd / 0.7, 0, 1) * MAXDEPTH)   # 해자
+# 바위: 가장자리 0.45m에 걸쳐 올라가고 위는 살짝 둥근 지붕 / 벽: 칸 안쪽 전부 같은 높이
+rock_h = np.clip(-rock_sd / 0.45, 0, 1) * (0.8 + 0.2 * np.clip(-rock_sd / 1.4, 0, 1))
+top = CLIFF + smooth_noise(X.shape, 4, 9) * 0.06
+raise_h = np.maximum(rock_h, wall.astype(float)) * top
+raise_h[depth > 0.01] = 0
+raise_ = (raise_h > 0).astype(float)
+print('wall pts', int(wall.sum()), 'rock pts', int((rock_h > 0).sum()))
 MAXRAISE = float(raise_h.max())
 d8 = np.clip(np.round(depth / MAXDEPTH * 255), 0, 255).astype(np.uint8)
 r8 = np.clip(np.round(raise_h / MAXRAISE * 255), 0, 255).astype(np.uint8)
@@ -150,9 +115,8 @@ print('grid', GW, GH, 'maxraise', MAXRAISE)
 # sanity: entrance reachable? base interior land connected to outside only via gap
 land = (d8 <= 3) & (r8 == 0)
 lab, n = ndi.label(land)
-ci = (int(round((BASE_C[1] + H / 2) / CELL)), int(round((BASE_C[0] + W / 2) / CELL)))
-outside = (int(round((16 + H / 2) / CELL)), int(round((0 + W / 2) / CELL)))
-print('base label', lab[ci], 'outside label', lab[outside], 'components', n)
+def lab_at(x, z): return lab[int(round((z + H / 2) / CELL)), int(round((x + W / 2) / CELL))]
+print('outside', lab_at(0, 16), 'C', lab_at(BASE_C[0], BASE_C[1]), ' '.join(f"{b[0]} {lab_at(tc((b[1]+b[3])/2), tc((b[2]+b[4])/2))}" for b in BASES), 'components', n)
 
 # ================= texture =================
 
@@ -161,9 +125,10 @@ from PIL import Image as I
 def up(a):
     return np.asarray(I.fromarray(a.astype(np.float32)).resize((TW, TH), I.BILINEAR))
 depth_t = up(depth)[::-1]          # image rows top = north
-cliffm = up(raise_)[::-1]
+cliffm = up(np.clip(raise_h / CLIFF, 0, 1))[::-1]
 # grass from island
-isl = np.asarray(I.open('/home/claude/work/Assets/Resources/Image/Map/Island_Field.png').convert('RGB'))
+import os
+isl = np.asarray(I.open(os.environ.get('ISLAND_FIELD', 'Island_Field.png')).convert('RGB'))
 ih, iw = isl.shape[:2]
 crop = isl[int(ih * 0.09):int(ih * 0.91), int(iw * 0.045):int(iw * 0.955)]
 sc = (TW / crop.shape[1])
@@ -195,6 +160,9 @@ inside = rrect_sd(Xt, Zt, BASE_C[0], BASE_C[1], IN_HX + 0.3, IN_HZ + 0.3, 1.5)
 pathm = np.clip(1 - np.hypot((Xt - BASE_C[0]) / 2.2, np.maximum(0, (Zt - (BASE_C[1] + IN_HZ)) / 6.0)), 0, 1)
 pathm = pathm * (Zt > BASE_C[1] + IN_HZ - 1)
 dirt_m = np.clip(-inside / 2.0, 0, 1) * 0.35 + pathm * 0.45
+for (_, i0, j0, i1, j1) in BASES:   # v204 다른 거점 안쪽도 옅은 흙 바닥
+    ins = rrect_sd(Xt, Zt, tc((i0 + i1) / 2), tc((j0 + j1) / 2), (i1 - i0 - 1) * T / 2, (j1 - j0 - 1) * T / 2, 0.8)
+    dirt_m = np.maximum(dirt_m, np.clip(-ins / 2.0, 0, 1) * 0.25)
 dirt_m = np.clip(dirt_m + smooth_noise((TH, TW), 5, 21) * 0.08 * (dirt_m > 0.02), 0, 0.7)[..., None]
 dirt = np.array([142, 124, 92]) + smooth_noise((TH, TW), 2, 22)[..., None] * 8
 img = img * (1 - dirt_m) + dirt * dirt_m
@@ -224,16 +192,18 @@ I.fromarray(img).save('Fort_Field.png', optimize=True)
 
 # layout
 with open('Fort_Layout.txt', 'w', encoding='utf-8', newline='\n') as f:
-    f.write('# 요새 맵 배치 (맵 가운데 기준 m, +x 동쪽, +z 북쪽). gen.py가 만듦\n')
-    f.write(f'player {BASE_C[0]:.2f} {BASE_C[1]:.2f}\n')
+    f.write('# 요새 맵 배치 (맵 가운데 기준 m, +x 동쪽, +z 북쪽). fort_map_gen.py가 만듦. v204 칸 2.5m\n')
+    f.write(f'player {PLAYER[0]:.2f} {PLAYER[1]:.2f}\n')
     f.write(f'base {BASE_C[0]:.2f} {BASE_C[1]:.2f} {IN_HX:.2f} {IN_HZ:.2f}\n')
-    wz = np.floor(BASE_C[1] + IN_HZ + RING * 0.5 + 0.5)   # v172 칸 가운데 (z -13)
-    f.write(f'wall {BASE_C[0]:.2f} {wz:.2f} 0 {WALL_LEN:.2f}\n')
-    for s in SPAWNS:
-        f.write(f'spawn {s[0]:.2f} {s[1]:.2f}\n')
-    f.write('# v172 거점 범위(zone)·입구 자리(slot, 참고용). 벽은 플레이어가 X로 타일 위에 지음\n')
-    for z in ZONES:
-        f.write(f'zone {z[0]} {z[1]:.2f} {z[2]:.2f} {z[3]:.2f} {z[4]:.2f}\n')
-    for s in SLOTS:
-        f.write(f'slot {s[0]} {s[1]:.2f} {s[2]:.2f} {s[3]} {s[4]:.2f}\n')
+    f.write(f'wall {tc(C_GATE[1]):.2f} {tc(C_GATE[2]):.2f} {C_GATE[3]} {T:.2f}\n')
+    for s_ in SPAWNS:
+        f.write(f'spawn {s_[0]:.2f} {s_[1]:.2f}\n')
+    f.write('# 거점 범위(zone 이름 x z 반가로 반세로, 벽 포함)·입구 자리(slot 거점 x z 각도 길이). 벽은 플레이어가 X로 지음\n')
+    for (nm, i0, j0, i1, j1) in BASES[:2]:
+        f.write(f'zone {nm} {tc((i0+i1)/2):.2f} {tc((j0+j1)/2):.2f} {(i1-i0+1)*T/2:.2f} {(j1-j0+1)*T/2:.2f}\n')
+    f.write(f'zone C {BASE_C[0]:.2f} {BASE_C[1]:.2f} {IN_HX:.2f} {IN_HZ:.2f}\n')
+    for (nm, i0, j0, i1, j1) in BASES[2:]:
+        f.write(f'zone {nm} {tc((i0+i1)/2):.2f} {tc((j0+j1)/2):.2f} {(i1-i0+1)*T/2:.2f} {(j1-j0+1)*T/2:.2f}\n')
+    for (nm, gi, gj, yaw) in GATES + [C_GATE]:
+        f.write(f'slot {nm} {tc(gi):.2f} {tc(gj):.2f} {yaw} {T:.2f}\n')
 print('done', TW, TH)

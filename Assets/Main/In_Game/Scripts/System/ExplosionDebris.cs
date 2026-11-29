@@ -64,15 +64,15 @@ public static class ExplosionDebris
         return p.y - 0.5f;
     }
 
-    // radius: 폭발 반지름(m)
-    public static void Burst(Vector3 center, float radius)
+    // radius: 폭발 반지름(m). amount: 개수 배율 (v203 포탑 포탄은 가볍게 0.3)
+    public static void Burst(Vector3 center, float radius, float amount = 1f)
     {
         if (!HitEffects.Enabled) return;
         Ensure();
         float floorY = FloorBelow(center);
         Vector3 start = new Vector3(center.x, Mathf.Max(center.y, floorY + 0.15f), center.z);
         float k = Mathf.Clamp(radius / 2.5f, 0.6f, 2.2f);
-        int count = Mathf.RoundToInt(ShardCount * k);
+        int count = Mathf.RoundToInt(ShardCount * k * amount);
         for (int i = 0; i < count; i++)
         {
             float a = (i + Random.value * 0.8f) / count * Mathf.PI * 2f;
@@ -86,7 +86,7 @@ public static class ExplosionDebris
         }
 
         // 불똥: 빠르게 위·바깥으로 튀고 공기 저항으로 금방 느려지며 사그라짐 (일부는 하얀 재)
-        int sparks = Mathf.RoundToInt(SparkCount * k);
+        int sparks = Mathf.RoundToInt(SparkCount * k * amount);
         for (int i = 0; i < sparks; i++)
         {
             Vector3 d = Random.onUnitSphere; d.y = Mathf.Abs(d.y) * 1.3f + 0.15f;
@@ -97,7 +97,7 @@ public static class ExplosionDebris
         }
 
         // 연기 덩어리: 가운데에서 사방으로 밀려나며 떠오르고 퍼짐
-        int smokes = Mathf.RoundToInt(SmokeCount * k);
+        int smokes = Mathf.Max(amount < 1f ? 1 : 0, Mathf.RoundToInt(SmokeCount * k * amount));
         for (int i = 0; i < smokes; i++)
         {
             float a = (i + Random.value * 0.7f) / smokes * Mathf.PI * 2f;

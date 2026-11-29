@@ -28,7 +28,7 @@ public class FortWall : MonoBehaviour
         new Level { name = "강철 벽", hp = 9000f, defense = 20f, cost = 900 },
     };
 
-    public static float Height = 1.15f, Thickness = 0.9f;   // v159 높이 반 (2.3 → 1.15)
+    public static float Height = 1.15f, Thickness = 1.25f;   // v204 두께 0.9 → 1.25 (칸 2.5m의 반)   // v159 높이 반 (2.3 → 1.15)
     public static float RepairCostRatio = 0.5f;
     public static float DropHeight = 6f, DropTime = 0.18f;
 
@@ -159,7 +159,7 @@ public class FortWall : MonoBehaviour
     }
 
     // ================= 짓기 · 강화 · 수리 =================
-    private int CostOf(int lv) => Mathf.Max(1, Mathf.RoundToInt(Jobs.TurretPrice(Levels[lv].cost) * FortBases.WallCostMul));   // v201 B 폐허 자재 -30%
+    private int CostOf(int lv) => Mathf.Max(1, Mathf.RoundToInt(Jobs.TurretPrice(Levels[lv].cost) * FortBases.WallCostMulAt(pos)));   // v204 B 폐허 자리면 -30%
 
     private int RepairCost()
     {
@@ -237,7 +237,7 @@ public class FortWall : MonoBehaviour
         }
         body.name = L.name;
         ShowRubble(false);
-        health.InitStats(L.hp * FortBases.WallHpMul, L.defense);   // v201 E 바위 기둥: 벽 체력 +50%
+        health.InitStats(L.hp * FortBases.WallHpMulAt(pos), L.defense);   // v204 E 바위 요새 자리면 벽 체력 +50%
         if (bodyMat != null) bodyMat.mainTexture = WallTexture(lv);
         TowerStatusBar.Attach(body, null);
         if (animate) StartCoroutine(DropIn());
