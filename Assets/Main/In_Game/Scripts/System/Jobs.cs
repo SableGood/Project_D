@@ -30,6 +30,8 @@ public static class Jobs
     public static float TurretCostMul => Is(Engineer) ? 0.7f : Is(Student) ? 0.8f : 1f;
     public static float ShopPriceMul => Is(Student) ? 0.8f : Is(Business) ? 1.1f : 1f;
     public static float TurretDamageMul => Is(Engineer) ? 1.15f : 1f;   // v193 공돌이: 포탑 공격력 +15%
+    public static float EngineerRangeMul = 1.3f;
+    public static float TurretRangeMul => Is(Engineer) ? EngineerRangeMul : 1f;   // v208 공돌이: 포탑 사거리·범위 +30% (원거리 몹 사거리 8m > 기본 포탑 7.5m라 손 쓸 수단이 없었음)
     public static float GoldGainMul => Is(Student) ? 0.9f : 1f;
     public static float MaxHpMul => Is(Gym) ? 1.6f : Is(Wick) ? 0.9f : 1f;   // v193 헬스 +60%, 졷 윅 -10%
     public static int TurretLimit => Is(Gym) ? 1 : int.MaxValue;

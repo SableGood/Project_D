@@ -98,8 +98,15 @@ public class InGameIntro : MonoBehaviour
         float fov = 60f;
         if (CameraController.Main != null) { CameraController.Main.GetTopDownPose(center, out _, out _, out fov); }
 
-        // 1) 빙글 돌며 내려옴
+        // v207 1) 맵 전체를 위에서 훑어 봄 (거점·몹이 오는 곳 이름표) → 시작 지점 가까이로 내려옴 → 출동 준비
+        //  (예전: 하늘에서 빙글 돌며 내려옴 → 출동 준비 → 출동 뒤에 훑어 보기. 에디터에서 게임 화면을 클릭하면 바로 건너뛰어 안 보였음)
+        for (int i = 0; i < 2 && !IslandMap.Active; i++) yield return null;   // 맵이 먼저 만들어지게
         float t0 = Time.unscaledTime;
+        if (IslandMap.Active)
+        {
+            yield return StartCoroutine(Overview(fov, closePos, closeRot, true));
+            skip = true;
+        }
         float startAng = StartAngle;
         while (!skip)
         {
@@ -194,7 +201,7 @@ public class InGameIntro : MonoBehaviour
         edge.sizeDelta = new Vector2(0f, 3f); edge.anchoredPosition = Vector2.zero;
         edge.gameObject.AddComponent<Image>().color = Accent;
         string head = PlayerWeaponManager.TestModeAllWeapons ? "테스트 모드: F1을 누르면 몹들이 몰려옵니다!" : "왼쪽의 카운트가 끝나면 몹들이 몰려옵니다!";
-        Text t = NewText(box, "Text", $"{head}\n<size=24><color=#C6E7A7>목표</color>  마음에 드는 거점의 입구를 벽(X)으로 막고 최대한 오래 버티세요</size>\n<size=18><color=#A8A8A0>1~5 포탑 설치 · 우클릭 포탑·벽 선택 · Esc 일시정지에서 조작키 보기</color></size>" + (FortLayout.Active ? "\n<size=20><color=#F2B06B>거점 A~E</color>  들어가면 그 자리의 지형 효과를 알려 줘요</size>" : ""), 36, TextMain, TextAnchor.MiddleCenter);
+        Text t = NewText(box, "Text", $"{head}\n<size=24><color=#C6E7A7>목표</color>  마음에 드는 거점의 입구를 벽(X)으로 막고 최대한 오래 버티세요</size>\n<size=18><color=#A8A8A0>1~5 포탑 설치 · 우클릭 포탑·벽 선택 · Esc 일시정지에서 조작키 보기</color></size>" + (FortLayout.Active ? "\n<size=20><color=#F2B06B>거점 A~E</color>  벽으로 입구를 막기 좋은 자리예요</size>" : ""), 36, TextMain, TextAnchor.MiddleCenter);
         Stretch(t.rectTransform);
         t.lineSpacing = 1.05f;
         float t0 = Time.unscaledTime;
@@ -225,6 +232,99 @@ public class InGameIntro : MonoBehaviour
             Vector3 dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
             HitEffects.Smoke(c + dir * 0.4f, dir * Random.Range(1.6f, 2.6f) + Vector3.up * 0.4f, Random.Range(0.22f, 0.34f), Random.Range(0.6f, 0.9f), 0.6f, 1f);
         }
+    }
+
+    // ================= v206 전체 맵 훑어보기 =================
+    //  출동 → 카메라가 위로 솟아 맵 전체를 내려다보며 천천히 기울어짐 → 시작 자리로 내려옴
+    //  거점 A~E 이름·효과, 몹이 오는 곳을 화면에 띄움. 클릭·Space·Enter로 건너뛰기
+    public static float OverviewUp = 1.5f, OverviewHold = 3.4f, OverviewDown = 1.3f;
+    private IEnumerator Overview(float fov, Vector3 endPos, Quaternion endRot, bool fromTop)
+    {
+        if (!IslandMap.Active) yield break;
+        Bounds mb = IslandMap.MapBounds;
+        Vector3 mc = mb.center;
+        float span = Mathf.Max(mb.size.x / Mathf.Max(0.5f, Camera.main != null ? Camera.main.aspect : 1.78f), mb.size.z);
+        float h = span * 0.5f / Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad) * 1.05f;
+        Vector3 topPos = mc + new Vector3(0f, h, -h * 0.08f);
+        Vector3 tiltPos = mc + Quaternion.Euler(0f, 14f, 0f) * new Vector3(0f, h * 0.8f, -h * 0.55f);
+        Quaternion topRot = Quaternion.LookRotation(mc - topPos, Vector3.forward);
+        // v207 게임 시작 때: 더 높은 곳에서 맵 전체로 살짝 내려오며 시작 (그 전 한 프레임도 기본 카메라가 안 보이게 바로 둠)
+        Vector3 startPos = fromTop ? mc + new Vector3(0f, h * 1.25f, -h * 0.1f) : endPos;
+        Quaternion startRot = fromTop ? topRot : endRot;
+        if (fromTop) SetCam(startPos, startRot, fov);
+
+        // 이름표
+        var labels = new System.Collections.Generic.List<(Text t, Vector3 at)>();
+        if (FortLayout.Active)
+        {
+            foreach (var z in FortLayout.Zones)
+            {
+                string body = "";
+                foreach (FortBases.Info b in FortBases.All) if (b.id == z.name) { body = $"{b.id}  {b.name}"; break; }
+                if (body.Length == 0) body = z.name;
+                labels.Add((NewText(root, "Base_" + z.name, body, 24, Accent, TextAnchor.MiddleCenter), z.center));
+            }
+            if (FortLayout.Spawns.Count > 0)
+            {
+                Vector3 s = Vector3.zero;
+                foreach (Vector3 p in FortLayout.Spawns) s += p;
+                labels.Add((NewText(root, "Spawn", "몹이 오는 곳", 24, Cons, TextAnchor.MiddleCenter), s / FortLayout.Spawns.Count));
+            }
+            foreach (var l in labels)
+            {
+                l.t.rectTransform.anchorMin = l.t.rectTransform.anchorMax = Vector2.zero;
+                l.t.rectTransform.sizeDelta = new Vector2(360f, 80f);
+                Shadow sh = l.t.gameObject.AddComponent<Outline>(); sh.effectColor = new Color(0f, 0f, 0f, 0.85f); sh.effectDistance = new Vector2(2f, -2f);
+                l.t.color = new Color(l.t.color.r, l.t.color.g, l.t.color.b, 0f);
+            }
+        }
+
+        float total = OverviewUp + OverviewHold + OverviewDown;
+        float t0 = Time.unscaledTime;
+        Canvas cv = GetComponent<Canvas>();
+        while (true)
+        {
+            float t = Time.unscaledTime - t0;
+            if (t > 0.6f && (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) break;
+            if (t >= total) break;
+            Vector3 pos; Quaternion rot; float a;
+            if (t < OverviewUp)
+            {
+                float e = Mathf.SmoothStep(0f, 1f, t / OverviewUp);
+                pos = Vector3.Lerp(startPos, topPos, e);
+                rot = Quaternion.Slerp(startRot, topRot, e);
+                a = Mathf.InverseLerp(OverviewUp * 0.6f, OverviewUp, t);
+            }
+            else if (t < OverviewUp + OverviewHold)
+            {
+                float e = Mathf.SmoothStep(0f, 1f, (t - OverviewUp) / OverviewHold);
+                pos = Vector3.Lerp(topPos, tiltPos, e);
+                rot = Quaternion.Slerp(Quaternion.LookRotation(mc - topPos, Vector3.forward), Quaternion.LookRotation(mc - tiltPos), e);
+                a = 1f;
+            }
+            else
+            {
+                float e = Mathf.SmoothStep(0f, 1f, (t - OverviewUp - OverviewHold) / OverviewDown);
+                pos = Vector3.Lerp(tiltPos, endPos, e);
+                rot = Quaternion.Slerp(Quaternion.LookRotation(mc - tiltPos), endRot, e);
+                a = 1f - Mathf.Clamp01(e * 2.5f);
+            }
+            SetCam(pos, rot, fov);
+            Camera cam = Camera.main;
+            float k = cv != null && cv.scaleFactor > 0f ? cv.scaleFactor : 1f;
+            foreach (var l in labels)
+            {
+                if (cam == null) break;
+                Vector3 sp = cam.WorldToScreenPoint(l.at);
+                bool vis = sp.z > 0f;
+                l.t.enabled = vis;
+                l.t.rectTransform.anchoredPosition = new Vector2(sp.x, sp.y) / k;
+                Color c = l.t.color; c.a = a; l.t.color = c;
+            }
+            yield return null;
+        }
+        foreach (var l in labels) if (l.t != null) Destroy(l.t.gameObject);
+        SetCam(endPos, endRot, fov);
     }
 
     private static void SetCam(Vector3 pos, Quaternion rot, float fov)

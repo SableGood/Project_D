@@ -35,6 +35,9 @@ public class MobDeathFx : MonoBehaviour
 
     private SpriteRenderer sr;
     private MaterialPropertyBlock block;
+    // v207 시체가 한 자리에 겹치면 깊이 판이 같아 1인칭에서 번갈아 깜빡임 → 시체마다 깊이를 아주 조금씩 다르게 (카메라 쪽으로 0~0.19m)
+    private static int depthSeq;
+    private float depthBias;
     private Set set;
     private bool fly, fallback;
     private float t0;
@@ -108,6 +111,7 @@ public class MobDeathFx : MonoBehaviour
         fx.transform.localScale = body.transform.lossyScale;
 
         fx.set = GetSet(code);
+        fx.depthBias = (depthSeq++ % 32) * 0.006f;
         fx.fallback = fx.set == null;
         fx.fallbackSprite = body.sprite;
         fx.startCenter = body.transform.position;
@@ -216,7 +220,7 @@ public class MobDeathFx : MonoBehaviour
         Vector3 feet = startFeet + new Vector3(offset.x, 0f, offset.z);
         if (block == null) block = new MaterialPropertyBlock();
         sr.GetPropertyBlock(block);
-        block.SetVector(FeetPosId, new Vector4(feet.x, feet.y, feet.z, sinking ? 0f : 1f));
+        block.SetVector(FeetPosId, new Vector4(feet.x, feet.y, feet.z, sinking ? 0f : 1f + depthBias));
         if (sr.sharedMaterial != null && sr.sharedMaterial.HasProperty(FlashAmountId))
         {
             block.SetFloat(FlashAmountId, t < KillFlashTime ? flashStrength : 0f);

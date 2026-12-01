@@ -10,7 +10,7 @@ public class GroundMarks : MonoBehaviour
 {
     public static bool Enabled = true;
     public static Color MarkerColor = new Color(1f, 0.85f, 0.25f, 1f);
-    public static float ScorchLifeMin = 5f, ScorchLifeMax = 7f, ScorchFade = 1.5f;
+    public static float ScorchLifeMin = 2f, ScorchLifeMax = 3f, ScorchFade = 1f;   // v207 5~7초 → 2~3초 (벽 앞에 오래 남아 사라지지 않는 이펙트처럼 보였음)
     public static float ScorchCover = 0.4f;      // 그을음 그림(내용)의 폭 = 폭발 지름 × 이 값
     public static float ScorchAlpha = 0.7f;      // v182 그을음 불투명도 (너무 눈에 띄지 않게)
     public static float LargeRadius = 3f;         // 이 반지름 이상이면 큰 그을음

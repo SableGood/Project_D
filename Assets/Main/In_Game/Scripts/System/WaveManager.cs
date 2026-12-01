@@ -44,6 +44,7 @@ public class WaveManager : MonoBehaviour
     [Range(0.3f, 1f)] public float spawnWindowRatio = 0.8f;
     public Vector2 groupInterval = new Vector2(2f, 3f);
     public Vector2Int groupSize = new Vector2Int(3, 6);
+    public static float BurstSplit = 2f;   // v207 무리 크기 ÷ 이 값, 간격도 ÷ 이 값
     [Tooltip("동시에 살아 있을 수 있는 몹 수")]
     public int maxAlive = 60;
     [Header("v169 몹 넘침 패배")]
@@ -338,14 +339,15 @@ public class WaveManager : MonoBehaviour
             foreach (var q in queues.Values) left += q.Count;
             if (left == 0) break;
 
-            float interval = Random.Range(groupInterval.x, groupInterval.y);
+            // v207 한 번에 나오는 무리를 반으로, 대신 두 배 자주 (전체 수는 그대로)
+            float interval = Random.Range(groupInterval.x, groupInterval.y) / BurstSplit;
             int ticksLeft = Mathf.Max(1, Mathf.FloorToInt((spawnEnd - Time.time) / interval) + 1);
 
             foreach (var kv in queues)
             {
                 List<GameObject> q = kv.Value;
                 if (q.Count == 0) continue;
-                int size = Mathf.Max(Random.Range(groupSize.x, groupSize.y + 1), Mathf.CeilToInt(q.Count / (float)ticksLeft));
+                int size = Mathf.Max(Mathf.Max(1, Mathf.RoundToInt(Random.Range(groupSize.x, groupSize.y + 1) / BurstSplit)), Mathf.CeilToInt(q.Count / (float)ticksLeft));
                 size = Mathf.Min(size, q.Count);
                 Transform sp = GetSpawnPoint(points, kv.Key);
                 for (int i = 0; i < size; i++)

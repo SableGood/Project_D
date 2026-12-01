@@ -267,6 +267,7 @@ public class TurretTech : MonoBehaviour
 
         if (now < nextTick) return;
         float interval = 0.25f;
+        AuraTick();   // v206 효과를 받는 대상에 아이콘 표시 (AuraMarks)
         switch (G)
         {
             case "Pulse":
@@ -785,7 +786,8 @@ public class TurretTech : MonoBehaviour
             if (zaps++ < 10) TechFx.Zap(to, 0.75f);   // v203 맞은 몹마다 전기 불꽃
             if (tesla && chain < 8) { TechFx.Bolt(prev, to, TechFx.Cyan, 0.08f, 0.18f); prev = to; chain++; }   // 번개 연쇄 (풀)
         }
-        if (fx) TechFx.Ring(new Vector3(transform.position.x, floorY, transform.position.z), r, tesla ? TechFx.Cyan : new Color(1f, 0.92f, 0.5f), 1.2f);
+        // v206 범위 원은 마우스를 올렸거나 골랐을 때만 (평소엔 맞은 몹의 불꽃·번개만)
+        if (fx && SupportTower.ShowRange(gameObject)) TechFx.Ring(new Vector3(transform.position.x, floorY, transform.position.z), r, tesla ? TechFx.Cyan : new Color(1f, 0.92f, 0.5f), 1.2f);
     }
 
     private void Projectiles(bool destroy)
@@ -822,11 +824,38 @@ public class TurretTech : MonoBehaviour
         foreach (Health h in Mobs(transform.position, sup.range)) StatusEffects.Apply(h, StatusType.Burn, dps, 1.5f);
     }
 
+    // v206 취약·산성 장판 안의 몹, 방어막 안의 포탑·플레이어에 아이콘
+    private void AuraTick()
+    {
+        if (sup == null || node == null) return;
+        string g = G;
+        if (g == "Vulnerable" || g == "Furnace" || g == "BBQ" || g == "Acid" || g == "Melt")
+        {
+            Aura a = g == "Acid" || g == "Melt" ? Aura.Acid : Aura.Vuln;
+            float dur = g == "Furnace" || g == "BBQ" ? 1.3f : 0.6f;
+            foreach (Health h in Mobs(transform.position, sup.range)) AuraMarks.Mark(h, a, dur);
+        }
+        else if (g == "Barrier" || g == "Bubble") MarkAllies(Aura.Shield, 0.6f);
+    }
+
+    private void MarkAllies(Aura a, float dur)
+    {
+        int n = Physics.OverlapSphereNonAlloc(transform.position, sup.range, buf, TowerMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            Health h = buf[i] != null ? buf[i].GetComponentInParent<Health>() : null;
+            if (h != null && h.transform != transform) AuraMarks.Mark(h, a, dur);
+        }
+        Transform p = Player();
+        if (p != null && (p.position - transform.position).sqrMagnitude <= sup.range * sup.range && p.TryGetComponent(out Health ph)) AuraMarks.Mark(ph, a, dur);
+    }
+
     private void HealPlayers(float ratio)
     {
         if (ratio <= 0f || sup == null) return;
         Transform p = Player();
         if (p == null || (p.position - transform.position).sqrMagnitude > sup.range * sup.range) return;
+        if (p.TryGetComponent(out Health hh)) AuraMarks.Mark(hh, Aura.Heal, Mathf.Max(0.5f, sup.EffectiveInterval) + 0.3f);
         if (p.TryGetComponent(out Health h) && !h.IsDead && h.Heal(sup.EffectiveHeal * ratio) > 0f) TechFx.HealPlus(p.position + Vector3.up * 1.4f, 2);   // v203
     }
 
@@ -836,6 +865,7 @@ public class TurretTech : MonoBehaviour
         float r = sup != null ? sup.range : 6f;
         if (p == null || (p.position - transform.position).sqrMagnitude > r * r) return;
         float until = Time.time + 0.4f;
+        if ((ratePct > 0f || movePct > 0f) && p.TryGetComponent(out Health ph)) AuraMarks.Mark(ph, Aura.Buff, 0.5f);
         if (movePct > 0f && p.TryGetComponent(out PlayerController pc))
         {
             pc.AuraSpeedMul = Mathf.Max(pc.AuraSpeedUntil > Time.time ? pc.AuraSpeedMul : 1f, 1f + movePct / 100f);
@@ -874,6 +904,7 @@ public class TurretTech : MonoBehaviour
                 w.auraRateUntil = until;
                 armed = true;
             }
+            if (armed) AuraMarks.Mark(h, Aura.Buff, 0.5f);   // v206 연사 버프 아이콘
             if (fx && armed && shown < 4) { shown++; TechFx.Icon("arrow", h.transform.position + Vector3.up * 2.3f, 0.24f, Color.white, 1.4f, 0.7f); }   // v203 연사 오름
         }
         if (shown > 0) nextTowerFx = Time.time + 1.4f;
@@ -1055,7 +1086,9 @@ public class TurretTech : MonoBehaviour
         bool field = g == "Vulnerable" || g == "Furnace" || g == "BBQ" || g == "Acid" || g == "Melt" || g == "TimeWarp" || g == "SlowMo" || g == "Disco";
         if (!field || !TechFx.Ambient(transform.position, 0.55f)) return;
         float r = sup.range;
-        if (g == "Disco") { DiscoFx(now, r); return; }
+        if (g == "Disco") { DiscoFx(now, r); return; }   // 디스코 조명은 포탑 자체 연출이라 늘 켬
+        // v206 범위 장판 이펙트는 마우스를 올렸거나 골랐을 때만 (받는 몹은 체력 바 옆 아이콘으로 보임)
+        if (!SupportTower.ShowRange(gameObject)) return;
         // 범위가 10m 넘으면 한 개로는 안 보임 → 타워 근처 1개 + 범위 전체 1개
         FieldFx(g, r * 0.4f);
         FieldFx(g, r * 0.9f);

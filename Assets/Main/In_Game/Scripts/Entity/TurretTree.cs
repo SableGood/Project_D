@@ -53,8 +53,8 @@ public static class TurretTree
 
     // 지금 웨이브 번호 (정비 시간에는 다음 웨이브)
     public static int CurrentWave => WaveManager.TotalWave + (WaveManager.IsWaveActive ? 0 : 1);
-    public static bool IsUnlocked(TurretNode n) =>
-        n != null && (PlayerWeaponManager.TestModeAllWeapons || n.unlockWave <= 1 || CurrentWave >= n.unlockWave);
+    // v206 웨이브 해금 없앰 (골드로만 조절). 시트의 '해금 웨이브' 칸은 남겨 두지만 쓰지 않음
+    public static bool IsUnlocked(TurretNode n) => n != null;
 
     private static void Ensure()
     {

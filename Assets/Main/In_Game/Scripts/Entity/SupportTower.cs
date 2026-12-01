@@ -98,7 +98,7 @@ public class SupportTower : MonoBehaviour
             WeaponData wd = myData.defaultWeapon;
             if (wd != null)
             {
-                if (wd.attackRange > 0f) range = wd.attackRange;
+                if (wd.attackRange > 0f) range = wd.attackRange * Jobs.TurretRangeMul;   // v208 공돌이 범위 +30%
                 if (wd.attackPower > 0f) heal = wd.attackPower;
                 if (wd.attackSpeed > 0f) interval = 1f / wd.attackSpeed;
             }
@@ -177,6 +177,7 @@ public class SupportTower : MonoBehaviour
             if (h == null || h.IsDead || !healedThisPulse.Add(h)) continue;
             if (h == selfHealth && !healSelf) continue;
             if (h.GetComponent<PlayerController>() != null) continue; // 포탑만 (플레이어 제외)
+            AuraMarks.Mark(h, Aura.Heal, EffectiveInterval + 0.3f);   // v206 수리 범위 안 포탑에 회복 아이콘
             // v173 수리 포탑 여러 개가 겹쳐도 한 포탑은 한 주기에 한 번만 회복 (중첩 안 됨)
             if (healLock.TryGetValue(h, out float until) && Time.time < until) continue;
             healLock[h] = Time.time + EffectiveInterval * 0.95f;
@@ -190,9 +191,13 @@ public class SupportTower : MonoBehaviour
     }
 
     // ---------------- 연출: 바닥에 퍼지는 원 ----------------
+    // v206 범위 표시는 마우스를 올렸거나 골랐을 때만 (Alt를 누르고 있으면 전부). 효과를 받는 대상은 체력 바 옆 아이콘
+    public static bool ShowRange(GameObject g) =>
+        g != null && (TowerSelection.Hovered == g || TowerSelection.Selected == g || Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
+
     private void PlayPulse(float alpha = 1f)
     {
-        if (!isActiveAndEnabled) return;
+        if (!isActiveAndEnabled || !ShowRange(gameObject)) return;
         if (pulseRing == null) pulseRing = CreateRing();
         if (pulseRoutine != null) StopCoroutine(pulseRoutine);
         pulseRoutine = StartCoroutine(PulseRoutine(alpha));

@@ -14,7 +14,7 @@ public class WallBuilder : MonoBehaviour
     public bool Active { get; private set; }
     public static bool BlocksFiring => Instance != null && (Instance.Active || Instance.waitRelease);
     public static int Cost => CostAt(new Vector3(9999f, 0f, 9999f));   // 기본 값 (HUD 표시)
-    public static int CostAt(Vector3 p) => Mathf.Max(1, Mathf.RoundToInt(Jobs.TurretPrice(FortWall.Levels[0].cost) * FortBases.WallCostMulAt(p)));   // v204 B 폐허 안이면 -30%
+    public static int CostAt(Vector3 p) => Mathf.Max(1, Jobs.TurretPrice(FortWall.Levels[0].cost));   // v209 거점 할인 없앰 (자리와 상관없이 같은 값)
     public static int Count { get { int n = 0; foreach (FortWall w in FortWall.All) if (w != null) n++; return n; } }
 
     private float yaw;

@@ -322,6 +322,73 @@ public class TowerBuilder : MonoBehaviour
         previewBottomOffset = GetBottomOffset(currentPreviewObj);
     }
 
+    // v207 짓기 전 사거리·영향 범위: 노란 반투명 원 (설치하면 사라짐)
+    public static Color RangeViewColor = new Color(1f, 0.86f, 0.25f, 1f);
+    private SpriteRenderer rangeView;
+    private static Sprite rangeSprite;
+    private float[] rangeCache;
+
+    public float PreviewRange(int index)
+    {
+        if (rangeCache == null || rangeCache.Length != SlotCount) rangeCache = new float[SlotCount];
+        if (index < 0 || index >= SlotCount) return 0f;
+        if (rangeCache[index] > 0f) return rangeCache[index] * Jobs.TurretRangeMul;
+        float r = 0f;
+        EntityData d = GetTowerData(index);
+        if (d != null && d.defaultWeapon != null) r = d.defaultWeapon.attackRange;
+        GameObject p = GetTowerPrefab(index);
+        if (r <= 0f && p != null)
+        {
+            foreach (Weapon w in p.GetComponentsInChildren<Weapon>(true)) r = Mathf.Max(r, w.attackRange);
+            foreach (SupportTower s in p.GetComponentsInChildren<SupportTower>(true)) r = Mathf.Max(r, s.range);
+        }
+        rangeCache[index] = r;
+        return r * Jobs.TurretRangeMul;
+    }
+
+    private void ShowRangeView(Vector3 ground, float radius)
+    {
+        if (radius <= 0f) { HideRangeView(); return; }
+        if (rangeSprite == null) rangeSprite = MakeRangeSprite(128);
+        if (rangeView == null)
+        {
+            var go = new GameObject("BuildRangeView");
+            go.layer = 2; // Ignore Raycast
+            rangeView = go.AddComponent<SpriteRenderer>();
+            rangeView.sprite = rangeSprite;
+            rangeView.sharedMaterial = new Material(Shader.Find("Sprites/Default")) { name = "BuildRange (runtime)" };
+            rangeView.sortingOrder = 5;
+            rangeView.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rangeView.receiveShadows = false;
+        }
+        rangeView.color = RangeViewColor;
+        rangeView.transform.SetPositionAndRotation(ground + Vector3.up * 0.06f, Quaternion.Euler(90f, 0f, 0f));
+        rangeView.transform.localScale = Vector3.one * radius * 2f;
+        if (!rangeView.gameObject.activeSelf) rangeView.gameObject.SetActive(true);
+    }
+
+    private void HideRangeView()
+    {
+        if (rangeView != null && rangeView.gameObject.activeSelf) rangeView.gameObject.SetActive(false);
+    }
+
+    // 지름 1유닛: 옅은 속 + 2px 테두리 (도트)
+    private static Sprite MakeRangeSprite(int n)
+    {
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        var px = new Color32[n * n];
+        float c = (n - 1) * 0.5f, R = n * 0.5f - 0.5f;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
+                byte a = d > R ? (byte)0 : d > R - 2f ? (byte)170 : (byte)46;
+                px[y * n + x] = new Color32(255, 255, 255, a);
+            }
+        tex.SetPixels32(px); tex.Apply(false, true);
+        return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n, 0, SpriteMeshType.FullRect);
+    }
+
     // ★ 미리보기는 '보이기만' 하도록 전투 기능을 제거
     //   (미리보기 프리팹 안에 무기 프리팹(P_Weapon_Rapid 등)이 들어 있으면, 무기가 자동 사격 모드라 몹을 공격하던 버그)
     private static void MakePreviewOnly(GameObject preview)
@@ -341,6 +408,7 @@ public class TowerBuilder : MonoBehaviour
     {
         isBuildMode = false;
         BuildGridView.Hide();
+        HideRangeView();
         if (currentPreviewObj != null)
         {
             currentPreviewObj.SetActive(false);
@@ -381,6 +449,7 @@ public class TowerBuilder : MonoBehaviour
         if (isTooFar)
         {
             if (currentPreviewObj.activeSelf) currentPreviewObj.SetActive(false);
+            HideRangeView();
             canBuild = false;
             placementOk = false;
             BuildGridView.Show(checkPos, footTiles, false);
@@ -388,6 +457,7 @@ public class TowerBuilder : MonoBehaviour
         else
         {
             if (!currentPreviewObj.activeSelf) currentPreviewObj.SetActive(true);
+            ShowRangeView(new Vector3(checkPos.x, currentGroundY, checkPos.z), PreviewRange(currentTowerIndex));
 
             Vector3 halfExtents = new Vector3(TurretTiles * BuildGrid.Tile * 0.45f, 0.9f, TurretTiles * BuildGrid.Tile * 0.45f);
             Vector3 center = new Vector3(checkPos.x, currentGroundY + halfExtents.y + 0.05f, checkPos.z); // 지면 바로 위 공간 검사

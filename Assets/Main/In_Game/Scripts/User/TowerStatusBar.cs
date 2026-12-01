@@ -36,6 +36,7 @@ public class TowerStatusBar : MonoBehaviour
     private Image hpFillImage;
     private float shownHp = -1f, shownMax = -1f;
     private Camera cam;
+    private AuraMarks.Row auraRow;   // v206 수리·연사·방어막을 받는 중이면 체력 바 오른쪽에 아이콘
 
     private static Font font;
 
@@ -90,6 +91,11 @@ public class TowerStatusBar : MonoBehaviour
         if (detached) canvas.transform.position = transform.position + followOffset;
         if (cam != null) canvas.transform.rotation = cam.transform.rotation;
         Refresh();
+        auraRow?.Update(health);
+        // v207 평소엔 체력 바 + 상태 아이콘만. 이름·체력 숫자는 고르거나 Alt를 누를 때만
+        bool detail = TowerSelection.Selected == gameObject || (TowerSelection.WallSelected && TowerSelection.SelWall != null && TowerSelection.SelWall.Visual == gameObject)
+            || Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+        if (nameText.enabled != detail) { nameText.enabled = detail; hpText.enabled = detail; }
     }
 
     private void Refresh()
@@ -185,6 +191,8 @@ public class TowerStatusBar : MonoBehaviour
 
         // 체력 숫자 (바 아래)
         hpText = MakeText(rt, "HpText", 16, FontStyle.Bold, new Vector2(0f, -8f), new Vector2(Width, 20f));
+
+        auraRow = new AuraMarks.Row(rt, new Vector2(Width * 0.5f + 6f, 12f), 22f, Aura.Heal, Aura.Buff, Aura.Shield);
     }
 
     private static RectTransform MakeRect(RectTransform parent, string name, Vector2 pos, Vector2 size, Color color)

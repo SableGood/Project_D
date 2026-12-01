@@ -1,4 +1,4 @@
-"""v204 Fort map generator: Fort_Field.png, Fort_Height.bytes (depth + raise), Fort_Layout.txt
+"""v206 Fort map generator (Fort_Shore.png 추가): Fort_Field.png, Fort_Height.bytes (depth + raise), Fort_Layout.txt
 World: origin = map centre, +x east, +z north. Units metres.
 """
 import numpy as np, struct
@@ -24,14 +24,14 @@ T = 2.5
 def tc(i): return i * T                      # 칸 가운데
 BASE_C = np.array([0.0, -18.75])             # C 요새 안쪽: 칸 x -2..2, z -9..-6 (5×4칸)
 IN_HX, IN_HZ = 2.5 * T, 2.0 * T
-OUTCROPS = [(-20.0, 13.5, 2.6), (21.0, 13.0, 2.4), (-34.5, -5.0, 1.5), (18.5, -9.5, 2.0),
-            (-10.5, 21.0, 1.6), (10.0, 22.0, 1.8), (-36.0, 15.5, 1.4), (-17.0, -22.0, 1.8),
-            (16.0, -22.0, 1.8), (-12.0, 4.0, 1.2), (12.0, -3.5, 1.2)]
-SPAWNS = [(-37.0, 18.0), (-17.0, 24.5), (0.0, 24.5), (17.0, 24.5), (37.0, 18.0)]   # 위쪽 10시~2시
+OUTCROPS = [(-17.0, 20.5, 2.0), (21.0, 19.5, 2.2), (11.5, 3.0, 1.2), (-9.0, -6.0, 1.2),
+            (0.0, 13.0, 1.3), (-37.5, 20.0, 1.3), (37.5, 20.0, 1.3), (-12.0, -25.0, 1.4), (28.0, -5.0, 1.3)]
+SPAWNS = [(-14.0, 24.0), (-7.0, 24.5), (0.0, 24.5), (7.0, 24.5), (14.0, 24.0)]   # v206 북쪽 11시~1시만
 PLAYER = (0.0, 0.0)
 # 거점 칸 범위 (이름, i0, j0, i1, j1) — 벽 포함 바깥 둘레. 입구 = 벽 줄의 1칸 (거점, i, j, 각도)
-BASES = [('A', -14, 0, -9, 4), ('B', -14, -9, -10, -4), ('D', 9, -9, 14, -6), ('E', 10, 0, 14, 4)]
-GATES = [('A', -12, 4, 0), ('A', -9, 2, 90), ('B', -12, -4, 0), ('B', -10, -6, 90), ('D', 11, -6, 0), ('E', 10, 2, 90)]
+# v206 A·B·D·E 약 1.5배 (C는 그대로)
+BASES = [('A', -14, 0, -6, 6), ('B', -14, -9, -7, -3), ('D', 6, -9, 14, -4), ('E', 8, 0, 14, 6)]
+GATES = [('A', -10, 6, 0), ('A', -6, 3, 90), ('B', -11, -3, 0), ('B', -7, -6, 90), ('D', 10, -4, 0), ('E', 8, 3, 90)]
 C_GATE = ('C', 0, -5, 0)
 def coords(nx, nz):
     x = (np.arange(nx) / (nx - 1) - 0.5) * W
@@ -65,7 +65,7 @@ def fields(nx, nz, noise_scale):
     ring_in = rrect_sd(X, Z, BASE_C[0], BASE_C[1], IN_HX, IN_HZ, 0.0)
     moat_sd = np.maximum(ring_out, -ring_in)
     gx = tc(C_GATE[1])
-    gap = (np.abs(X - gx) < T / 2) & (Z > BASE_C[1])
+    gap = (np.abs(X - gx) < T / 2 + 0.3) & (Z > BASE_C[1])   # v206 다리를 칸보다 조금 넓게 (칸 가장자리가 물에 닿아 벽을 못 짓던 문제)
     moat_sd = np.where(gap, np.maximum(moat_sd, 0.5), moat_sd)
     # 바위: 둥근 덩어리 (칸에 안 맞춤)
     rock_sd = np.full_like(X, 9.0)
@@ -131,18 +131,106 @@ import os
 isl = np.asarray(I.open(os.environ.get('ISLAND_FIELD', 'Island_Field.png')).convert('RGB'))
 ih, iw = isl.shape[:2]
 crop = isl[int(ih * 0.09):int(ih * 0.91), int(iw * 0.045):int(iw * 0.955)]
-sc = (TW / crop.shape[1])
-crop = np.asarray(I.fromarray(crop).resize((TW, int(crop.shape[0] * sc)), I.LANCZOS)).astype(float)
-ch = crop.shape[0]
+# v206 풀: 원래 풀 그림(점 2px)을 1/2로 줄여 점을 1px(=2cm)로 → 캐릭터 도트 크기에 가깝게.
+#   한 칸(1m = 48px) 짜리 엣지 왕 타일 16장을 잘라 무작위 가장자리 색으로 깔아 반복 무늬가 안 보이게
+src = crop[::2, ::2].astype(float)
+WC, WE = PPM, 10                     # 왕 타일 크기(px) · 가장자리 띠 두께(px)
+def wang_atlas(src, cell, e, seed=5):
+    g = src.mean(-1)
+    mean = ndi.uniform_filter(g, cell)
+    var = ndi.uniform_filter(g * g, cell) - mean ** 2
+    h, w = g.shape
+    ys, xs = np.mgrid[0:h - 2 * cell:cell // 3, 0:w - 2 * cell:cell // 3]
+    m = mean[ys + cell // 2, xs + cell // 2].ravel(); v = var[ys + cell // 2, xs + cell // 2].ravel()
+    ys = ys.ravel(); xs = xs.ravel()
+    med = np.median(m)
+    # 밋밋함 = 무늬가 적고(분산) 바탕 풀색에 가까움(평균) — 짙은 풀숲 덩어리도 분산은 낮아서 색으로 걸러냄
+    score = v + 6.0 * (m - med) ** 2
+    order = np.argsort(score)
+    n = len(order); r = np.random.default_rng(seed)
+    plain_idx = order[:max(8, n // 12)]
+    mid_ok = order[:max(16, n // 6)]   # 타일은 밋밋한 바탕만 (무늬는 반복돼 보여서 아래에서 따로 흩뿌림)
+    def plain():
+        k = plain_idx[r.integers(len(plain_idx))]; return ys[k], xs[k]
+    def middle():                                                                     # 가운데: 바탕색 근처 + 작은 풀 무늬
+        k = mid_ok[r.integers(len(mid_ok))]; return ys[k], xs[k]
+    P = lambda yx, hh, ww: src[yx[0]:yx[0] + hh, yx[1]:yx[1] + ww]
+    Hs = [P(plain(), 2 * e, cell) for _ in range(2)]
+    Vs = [P(plain(), cell, 2 * e) for _ in range(2)]
+    C = P(plain(), 2 * e, 2 * e)
+    bayer = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
+    yy, xx = np.mgrid[0:cell, 0:cell]
+    dit = bayer[yy % 4, xx % 4]
+    tiles = []
+    for i in range(16):
+        top, right, bottom, left = i & 1, (i >> 1) & 1, (i >> 2) & 1, (i >> 3) & 1
+        t = P(middle(), cell, cell).copy()
+        ed = np.full((cell, cell), 1e9); src_t = np.zeros_like(t)
+        # 각 가장자리 띠 (안쪽 4px은 바둑 무늬 디더로 가운데와 섞음)
+        layers = []
+        lt = np.zeros_like(t); lt[:e] = Hs[top][e:]; layers.append((yy, lt))
+        lb = np.zeros_like(t); lb[-e:] = Hs[bottom][:e]; layers.append((cell - 1 - yy, lb))
+        ll = np.zeros_like(t); ll[:, :e] = Vs[left][:, e:]; layers.append((xx, ll))
+        lr = np.zeros_like(t); lr[:, -e:] = Vs[right][:, :e]; layers.append((cell - 1 - xx, lr))
+        for d, L in layers:
+            use = (d < e - 4) | ((d < e) & (dit < (e - d) / 5.0))
+            better = use & (d < ed)
+            src_t[better] = L[better]; ed = np.where(better, d, ed)
+        t = np.where((ed < 1e8)[..., None], src_t, t)
+        cc = np.zeros_like(t)
+        cc[:e, :e] = C[e:, e:]; cc[:e, -e:] = C[e:, :e]; cc[-e:, :e] = C[:e, e:]; cc[-e:, -e:] = C[:e, :e]
+        corner = ((yy < e) | (yy >= cell - e)) & ((xx < e) | (xx >= cell - e))
+        t[corner] = cc[corner]
+        tiles.append(t)
+    return tiles
+tiles = wang_atlas(src, WC, WE)
+atl = np.zeros((4 * WC, 4 * WC, 3))
+for i, t in enumerate(tiles): atl[(i // 4) * WC:(i // 4 + 1) * WC, (i % 4) * WC:(i % 4 + 1) * WC] = t
+I.fromarray(np.clip(atl, 0, 255).astype(np.uint8)).save('Wang_Grass_Atlas.png')   # 확인용 (게임엔 안 씀)
+rows, cols = TH // WC, TW // WC
+wr = np.random.default_rng(1206)
+h_edges = wr.integers(0, 2, (rows + 1, cols)); v_edges = wr.integers(0, 2, (rows, cols + 1))
 grass = np.zeros((TH, TW, 3))
-grass[:ch] = crop
-flip = crop[::-1, ::-1]
-start = TH - ch
-ov = ch - start
-grass_low = np.zeros_like(grass); grass_low[start:] = flip
-w = np.zeros((TH, 1, 1)); w[start:ch, 0, 0] = np.linspace(0, 1, ov); w[ch:] = 1
-grass = grass * (1 - w) + grass_low * w
-
+for rr in range(rows):
+    for cc_ in range(cols):
+        i = h_edges[rr, cc_] + 2 * v_edges[rr, cc_ + 1] + 4 * h_edges[rr + 1, cc_] + 8 * v_edges[rr, cc_]
+        grass[rr * WC:(rr + 1) * WC, cc_ * WC:(cc_ + 1) * WC] = tiles[i]
+# 디버그 확인: 이웃 칸끼리 가장자리 색이 같은지
+for rr in range(rows):
+    for cc_ in range(cols - 1):
+        a = h_edges[rr, cc_] + 2 * v_edges[rr, cc_ + 1] + 4 * h_edges[rr + 1, cc_] + 8 * v_edges[rr, cc_]
+        b = h_edges[rr, cc_ + 1] + 2 * v_edges[rr, cc_ + 2] + 4 * h_edges[rr + 1, cc_ + 1] + 8 * v_edges[rr, cc_ + 1]
+        assert ((a >> 1) & 1) == ((b >> 3) & 1)
+# 넓은 밝기 얼룩 (반복 없음, 아주 약하게) — 점 단위로 양자화해서 도트 유지
+# 풀 무늬(작은 풀포기)는 타일에 넣지 않고 원래 그림에서 떼어 무작위 자리에 따로 찍음 → 반복 없음
+def scatter_tufts(img, src, count, seed=8, k=12):
+    g = src.mean(-1); med = np.median(g)
+    mean = ndi.uniform_filter(g, k); var = ndi.uniform_filter(g * g, k) - mean ** 2
+    h, w = g.shape
+    ys, xs = np.mgrid[k:h - 2 * k:k // 2, k:w - 2 * k:k // 2]
+    mm = mean[ys, xs].ravel(); vv = var[ys, xs].ravel(); ys = ys.ravel(); xs = xs.ravel()
+    ok = np.nonzero((np.abs(mm - med) < 10) & (vv > np.percentile(vv, 70)) & (vv < np.percentile(vv, 92)))[0]
+    r = np.random.default_rng(seed)
+    base = np.median(src.reshape(-1, 3), axis=0)
+    for _ in range(count):
+        q = ok[r.integers(len(ok))]
+        p = src[ys[q] - k // 2:ys[q] + k // 2, xs[q] - k // 2:xs[q] + k // 2]
+        if (p[..., 2] >= p[..., 1] - 12).any() or (p[..., 0] > p[..., 1] + 4).any(): continue   # 물·흙이 섞인 조각은 버림
+        mask = np.abs(p - base).sum(-1) > 40
+        if r.random() < 0.5: p = p[:, ::-1]; mask = mask[:, ::-1]
+        y = r.integers(0, TH - k); x = r.integers(0, TW - k)
+        reg = img[y:y + k, x:x + k]
+        reg[mask] = p[mask]
+# v206b 바탕 평탄화: 원본 그림의 부드러운 큰 그라데이션(흐릿해 보임)을 걷어내고 바탕색 + 1px 점 무늬만 남김
+_low = np.stack([ndi.gaussian_filter(grass[..., k], 6, mode='wrap') for k in range(3)], -1)
+grass = np.median(src.reshape(-1, 3), axis=0) + (grass - _low)
+scatter_tufts(grass, src, int(W * H * 2.5))
+_yy, _xx = np.mgrid[0:TH, 0:TW]
+_bay = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0)[_yy % 4, _xx % 4]
+_mott = smooth_noise((TH, TW), 36, 41); _mott = _mott / max(1e-6, _mott.std())
+# v206b 넓은 밝기 얼룩 = 3단계 평평한 색 면 (경계에만 1~2px 디더) — 전체 디더는 화면에서 흐릿한 그라데이션처럼 보였음
+_lv = np.clip(np.floor(_mott * 0.9 + (_bay - 0.5) * 0.35 + 0.5), -1, 1)
+grass = grass * (1 + 0.06 * _lv)[..., None]
 img = grass.copy()
 # water colours (LUT from island)
 lut_d = np.array([0.0, 0.06, 0.2, 0.5, 0.8, 1.0])
@@ -185,10 +273,30 @@ rm = np.clip((cliffm - 0.35) / 0.3, 0, 1)[..., None]
 img = img * (1 - rm) + rock * rm
 # soft contact shadow around cliffs on the ground (south-east)
 sh = ndi.shift(ndi.gaussian_filter(cliffm, 18), (PPM * 0.6, PPM * 0.4), order=1)
-img = img * (1 - 0.28 * np.clip(sh * (1 - rm[..., 0]), 0, 1))[..., None]
+_shq = np.clip(np.floor(np.clip(sh * (1 - rm[..., 0]), 0, 1) * 3 + _bay), 0, 3) / 3   # v206b 그림자도 3단 디더 (부드러운 번짐 대신)
+img = img * (1 - 0.28 * _shq)[..., None]
 
 img = np.clip(img, 0, 255).astype(np.uint8)
+# v207 풀 연두·물 파랑 채도 -30% (오래 보면 눈이 피로). 흙·바위(주황·갈색 계열)는 그대로
+SAT_MUL = 0.7
+_hsv = np.asarray(I.fromarray(img).convert('HSV')).copy()
+_hh = _hsv[..., 0].astype(int)            # 0~255 = 0~360도
+_gb = (_hh >= 35) & (_hh <= 185)           # 약 50~260도: 연두~초록~파랑
+_hsv[..., 1] = np.where(_gb, np.round(_hsv[..., 1] * SAT_MUL), _hsv[..., 1]).astype(np.uint8)
+img = np.asarray(I.fromarray(_hsv, 'HSV').convert('RGB'))
 I.fromarray(img).save('Fort_Field.png', optimize=True)
+
+# v206 해안 거리 지도 (물 셰이더용): 물 면(0.22m) 위로 드러난 땅까지의 거리, 흔들림 ±0.12m, 0~SHORE_MAX m → 0~255
+SPPM, SHORE_MAX, WATER_Y = 12, 2.4, 0.22
+SW, SH = int(W * SPPM), int(H * SPPM)
+dep_s = np.asarray(I.fromarray(depth.astype(np.float32)).resize((SW, SH), I.BILINEAR))[::-1]
+land_s = dep_s < WATER_Y
+dist = ndi.distance_transform_edt(~land_s) / SPPM
+wob = ndi.gaussian_filter(np.random.default_rng(77).standard_normal((SH, SW)), 8 * SPPM / 48)
+wob = wob / max(1e-6, wob.std()) * (2.0 / 48)
+dist = np.where(land_s, 0.0, np.maximum(0.0, dist + wob))
+shore = np.clip(dist / SHORE_MAX * 255, 0, 255).astype(np.uint8)
+I.fromarray(shore, 'L').save('Fort_Shore.png', optimize=True)
 
 # layout
 with open('Fort_Layout.txt', 'w', encoding='utf-8', newline='\n') as f:

@@ -22,3 +22,8 @@
 - 건설 칸은 BuildGrid.Tile(v204 2.5m) 하나로 정해짐: 포탑 1칸·벽 1칸·지형 입구 1칸, 지형을 바꾸면 Tools/fort_map_gen.py로 칸 경계에 맞춰 다시 만들 것.
 - 포탑 부품 색은 Tools/turret_parts/style.py(계열 색 명암, 익살만 원래 색)를 거쳐 export.py로 TurretParts.json에 굽고, 테크 트리 그림은 tree_icons.py로 같이 다시 찍기.
 - 물체를 땅에 놓을 땐 플레이어 높이 말고 그 자리 땅을 레이로 재고 자기 콜라이더는 뺄 것 (v204 TowerBuilder.GroundTower: 하부 메쉬 바닥 = 땅).
+- 왕 타일은 가장자리 띠를 "무늬 적고 바탕색에 가까운" 곳에서 떼야 함 (짙은 풀숲도 분산이 낮아 섞이면 격자가 보임). 무늬는 타일에 넣지 말고 따로 흩뿌릴 것.
+- 지원·디버프 효과는 범위 원 대신 받는 대상 체력 바 옆 아이콘(AuraMarks.Mark)으로 보여 줌. 새 효과를 만들면 Mark도 같이.
+- 선택·올림 외곽선(TowerOutline)은 렌더러 재질을 임시 복사본으로 바꿔 둠. 그 상태에서 재질을 가져다 쓰지 말 것 (강화 부품 보라색·연두 외곽선 v207). 재질을 딸 땐 외곽선을 잠깐 끌 것.
+- 에디터에서 씬을 바로 재생하면 게임 화면 클릭이 첫 입력으로 들어감 → 시작 연출의 '클릭하면 건너뛰기'는 짧은 무시 시간을 둘 것.
+- 포탑 사거리 배율은 TurretAI.OnEnable(InitWeapon 직후)·SupportTower.ApplyData에서 데이터 값에 곱할 것 (켜고 끌 때 겹쳐 커지지 않게). 짓기 전 범위(TowerBuilder.PreviewRange)도 같이.

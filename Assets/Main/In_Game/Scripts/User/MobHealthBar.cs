@@ -27,7 +27,7 @@ public class MobHealthBar : MonoBehaviour
     static readonly Color ChipColor = new Color(1f, 0.92f, 0.85f, 0.9f);
     static readonly Color BackColor = new Color(0.16f, 0.16f, 0.16f, 0.92f);
 
-    static readonly string[] IconNames = { "Burn", "Poison", "Slow", "Stun", "Crit" };
+    static readonly string[] IconNames = { "Burn", "Poison", "Slow", "Stun", "Crit", "Vuln", "Acid" };   // v206 취약·산성 (AuraMarks)
     static Sprite[] iconSprites;
 
     private Health health;
@@ -35,7 +35,7 @@ public class MobHealthBar : MonoBehaviour
     private SpriteRenderer body;
     private Canvas canvas;
     private RectTransform fill, chip;
-    private readonly Image[] icons = new Image[5];
+    private readonly Image[] icons = new Image[7];
     private float chipRatio = 1f;
     private float shownRatio = -1f;
     private Camera cam;
@@ -73,7 +73,7 @@ public class MobHealthBar : MonoBehaviour
         if (canvas == null || health == null) return;
         float max = Mathf.Max(1f, health.maxHealth);
         float k = Mathf.Clamp01(health.CurrentHealth / max);
-        bool anyStatus = status != null && status.AnyShown;
+        bool anyStatus = (status != null && status.AnyShown) || AuraMarks.Any(health);
         bool show = Visible && !health.IsDead && (AlwaysShow || k < 0.999f || anyStatus);
         if (canvas.gameObject.activeSelf != show) canvas.gameObject.SetActive(show);
         if (!show) { chipRatio = k; return; }
@@ -113,7 +113,9 @@ public class MobHealthBar : MonoBehaviour
             status != null && status.Poisoned,
             status != null && status.Slowed,
             status != null && status.Stunned,
-            status != null && status.CritShown };
+            status != null && status.CritShown,
+            AuraMarks.Has(health, Aura.Vuln),
+            AuraMarks.Has(health, Aura.Acid) };
         int slot = 0;
         for (int i = 0; i < icons.Length; i++)
         {

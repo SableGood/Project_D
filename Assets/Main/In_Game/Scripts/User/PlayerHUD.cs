@@ -25,6 +25,7 @@ public class PlayerHUD : MonoBehaviour
     private float recoilScale;      // 0 = 원래 크기
     private Vector3[] baseScales;
     private static PlayerHUD instance;
+    private AuraMarks.Row auraRow;   // v206 회복·버프를 받는 중이면 체력 바 위에 아이콘
 
     // 플레이어가 총을 쏠 때 (PlayerWeaponManager). 세기 1 = 보통 권총
     public static void Recoil(float strength)
@@ -264,6 +265,15 @@ public class PlayerHUD : MonoBehaviour
         if (hpBarImage != null && maxHp > 0)
         {
             hpBarImage.fillAmount = (float)currentHp / maxHp;
+        }
+        if (hpBarImage != null)
+        {
+            if (auraRow == null)
+            {
+                Rect r = hpBarImage.rectTransform.rect;
+                auraRow = new AuraMarks.Row(hpBarImage.rectTransform, new Vector2(-r.width * 0.5f, r.height * 0.5f + 16f), 26f, Aura.Heal, Aura.Buff, Aura.Shield);
+            }
+            auraRow.Update(playerHealth);
         }
     }
 }

@@ -107,8 +107,13 @@ public class TurretUpgrade : MonoBehaviour
         if (sup != null) sup.range *= n.range;
         if (!Mathf.Approximately(n.hp, 1f) && TryGetComponent(out Health h) && !h.IsDead) h.ScaleMaxHealth(n.hp);
 
+        // v207 선택·올림 외곽선은 재질을 연두 외곽선 복사본으로 바꿔 둠 → 그대로 부품 재질을 따면 연두 외곽선이 남고,
+        //  외곽선이 꺼질 때 복사본이 지워져 부품이 보라색(재질 없음)이 됨. 잠깐 끄고 원래 재질로 만든 뒤 다시 켬
+        var outs = new List<TowerOutline>();
+        foreach (TowerOutline o in GetComponents<TowerOutline>()) if (o.enabled) { o.enabled = false; outs.Add(o); }
         ClearVisual();
         BuildVisual(n);
+        foreach (TowerOutline o in outs) if (o != null) o.enabled = true;
         if (tech != null) tech.Configure(n);
         if (ai != null) { ai.RefreshAimAxis(); ai.RefreshCasing(); }   // v203 탄피 종류도 새 단계에 맞게
         if (TowerBuilder.Instance != null) TowerBuilder.Instance.RefreshBounds(gameObject);

@@ -431,6 +431,7 @@ public class TechFx : MonoBehaviour
         public Vector3 from, to, last; public Transform target; public Health targetHp;
         public float t, dur, arc, floorY, spin;
         public bool sky;   // 하늘에서 떨어짐 (가속)
+        public bool arcFace;   // v207 포물선 포탄: 오를 땐 머리가 위로, 꼭대기에서 눕고, 떨어질 땐 머리가 아래로 (화면 투영만 쓰면 위에서 보는 카메라라 늘 같은 쪽을 봤음)
         public int trail; public float nextTrail; public Color trailColor;
         public Action<Vector3> onLand;
     }
@@ -468,8 +469,9 @@ public class TechFx : MonoBehaviour
     {
         if (!Enabled || parts.Count >= MaxParts - 2) return;
         Fx f = Sprite(sprite, l.from, size).Tint(tint).Life(9999f).Fade(0f, 0f);
-        if (l.sky || sprite == "shell") f = f.FaceVel();
-        else f = f.Spin(l.spin);
+        l.arcFace = !l.sky && sprite == "shell";
+        if (l.sky) f = f.FaceVel();
+        else if (!l.arcFace) f = f.Spin(l.spin);
         if (Spawn(ref f) != 0) { l.vis = parts[parts.Count - 1]; l.vis.driven = true; }
         Fx s = Sprite("shadow", new Vector3(l.from.x, l.floorY + 0.04f, l.from.z), size * 1.6f).Life(9999f).Fade(0f, 0f).Ground();
         if (Spawn(ref s) != 0) { l.shadow = parts[parts.Count - 1]; l.shadow.driven = true; }
@@ -494,6 +496,7 @@ public class TechFx : MonoBehaviour
             if (l.vis != null && l.vis.sr != null)
             {
                 l.vis.pos = p; l.vis.vel = vel;
+                if (l.arcFace && vel.sqrMagnitude > 1e-6f) l.vis.roll = ArcRoll(vel);
             }
             if (l.shadow != null && l.shadow.sr != null)
             {
@@ -517,6 +520,27 @@ public class TechFx : MonoBehaviour
                 catch (Exception e) { Debug.LogException(e); }
             }
         }
+    }
+
+    // 날아가는 방향(가로)은 화면 방향 그대로, 높이 변화는 화면 위·아래로 과장해서 보여 줌 → 오르다 꼭대기에서 돌아 내리꽂힘
+    private static float ArcRoll(Vector3 vel)
+    {
+        Camera c = Cam();
+        Vector3 vh = new Vector3(vel.x, 0f, vel.z);
+        float hs = vh.magnitude;
+        Vector2 d2 = Vector2.right;
+        if (c != null && hs > 1e-4f)
+        {
+            Vector3 fwdFlat = c.transform.forward; fwdFlat.y = 0f;
+            d2 = new Vector2(Vector3.Dot(vh, c.transform.right), Vector3.Dot(vh, fwdFlat.normalized));
+            if (d2.sqrMagnitude > 1e-6f) d2.Normalize(); else d2 = Vector2.right;
+        }
+        float s = d2.x >= 0f ? 1f : -1f;
+        float th = Mathf.Atan2(vel.y, Mathf.Max(1e-4f, hs));
+        float cth = Mathf.Cos(th), sth = Mathf.Sin(th);
+        // 화면 앞뒤로만 날아가도 옆으로 기울며 돌게 (안 그러면 꼭대기에서 휙 뒤집힘)
+        float hx = (d2.x + s * 0.5f) * cth, hy = d2.y * cth * 0.5f + sth;
+        return Mathf.Atan2(hy, hx) * Mathf.Rad2Deg - 90f;
     }
 
     private void KillPart(Part p)

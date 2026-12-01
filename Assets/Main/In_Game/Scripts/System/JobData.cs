@@ -25,7 +25,7 @@ public static class JobData
 
     public static readonly Job[] All =
     {
-        new Job { code = "J01", name = "공돌이",     iconFile = "J01_Engineer",  pros = "포탑 구매·업그레이드 비용 -30%, 포탑 공격력 +15%",              cons = "무기로 직접 공격할 수 없음 (스킬은 사용 가능)" },
+        new Job { code = "J01", name = "공돌이",     iconFile = "J01_Engineer",  pros = "포탑 구매·업그레이드 비용 -30%, 포탑 공격력 +15%, 포탑 사거리 +30%",              cons = "무기로 직접 공격할 수 없음 (스킬은 사용 가능)" },
         new Job { code = "J02", name = "헬스 중독자", iconFile = "J02_Gym",       pros = "최대 체력 +60%",                              cons = "포탑을 1개만 설치 (판매는 가능)" },
         new Job { code = "J03", name = "돈 많은 백수", iconFile = "J03_Rich",      pros = "웨이브가 끝날 때마다 실업급여 50~250 골드",    cons = "전용 재능과 능력이 없음" },
         new Job { code = "J04", name = "사이보그",   iconFile = "J04_Officer",   pros = "모든 공격이 자동 (가까운 적을 자동 조준·사격)", cons = "수동 조준 불가 (이동·스킬·포탑만 직접)" },

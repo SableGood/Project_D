@@ -122,7 +122,7 @@ public static class IslandMap
         }
         Texture2D tex = Resources.Load<Texture2D>(texPath);
         if (tex == null) { Debug.LogWarning("IslandMap: 바닥 그림이 없음 (" + texPath + ")"); return false; }
-        tex.filterMode = FilterMode.Bilinear;   // 배경은 부드럽게 (도트가 쨍하면 눈이 피로함)
+        tex.filterMode = IsFort ? FilterMode.Point : FilterMode.Bilinear;   // v206 요새 맵은 도트(점 2cm)를 또렷하게 (캐릭터 도트에 맞춤)
         tex.wrapMode = TextureWrapMode.Clamp;
 
         Transform ft = floor.transform;
@@ -203,10 +203,27 @@ public static class IslandMap
         // 맵 바깥의 깊은 물 바닥: 강바닥과 같은 재질(같은 조명)로, 그림 가장자리 색을 바깥으로 늘려 씀 → 경계가 안 보임
         OuterBed(ft, mat, new Vector3(0f, -maxDepth - 0.002f, 0f), 400f);
         Quad(ft, "WaterSurface", new Vector3(0f, -WaterSurfaceDepth, 0f), 400f, WaterColor, true, 0f, 0f);
+        if (IsFort) ShoreWater(ft);   // v206 거리 지도 해안선 (얕은물 띠·거품·밀려오는 파도)
 
         RebuildNavMesh(floor);
         Debug.Log($"[{(IsFort ? "요새 맵" : "섬 지형")}] {worldW:0.#} x {worldH:0.#} m, 최대 깊이 {maxDepth:0.##} m" + (rise != null ? $", 절벽 {maxRise:0.#} m" : ""));
         return true;
+    }
+
+    // v206 물 면을 해안 거리 지도 셰이더로 (Resources/Image/Map/Fort_Shore.png, Shaders/ShoreWater). 없으면 예전 반투명 물
+    public const string FortShorePath = "Image/Map/Fort_Shore";
+    private static void ShoreWater(Transform parent)
+    {
+        Transform w = parent.Find("WaterSurface");
+        Texture2D shore = Resources.Load<Texture2D>(FortShorePath);
+        Shader sh = Shader.Find("ProjectD/ShoreWater");
+        if (w == null || shore == null || sh == null) { Debug.LogWarning("IslandMap: 해안 물 셰이더/지도 없음 → 예전 물"); return; }
+        shore.wrapMode = TextureWrapMode.Clamp;
+        Material m = new Material(sh) { name = "ShoreWater (runtime)" };
+        m.SetTexture("_Shore", shore);
+        m.SetVector("_MapRect", new Vector4(minCorner.x, minCorner.z, worldW, worldH));
+        Renderer r = w.GetComponent<Renderer>();
+        if (r != null) r.sharedMaterial = m;
     }
 
     // 맵 둘레를 감싸는 큰 판 (가운데는 비움). UV를 맵 크기 기준으로 늘려서, 그림의 가장자리 픽셀(Clamp)이 그대로 이어지게 함

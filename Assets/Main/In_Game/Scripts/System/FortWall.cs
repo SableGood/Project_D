@@ -159,7 +159,7 @@ public class FortWall : MonoBehaviour
     }
 
     // ================= 짓기 · 강화 · 수리 =================
-    private int CostOf(int lv) => Mathf.Max(1, Mathf.RoundToInt(Jobs.TurretPrice(Levels[lv].cost) * FortBases.WallCostMulAt(pos)));   // v204 B 폐허 자리면 -30%
+    private int CostOf(int lv) => Mathf.Max(1, Jobs.TurretPrice(Levels[lv].cost));   // v209 거점 할인 없앰
 
     private int RepairCost()
     {
@@ -237,7 +237,7 @@ public class FortWall : MonoBehaviour
         }
         body.name = L.name;
         ShowRubble(false);
-        health.InitStats(L.hp * FortBases.WallHpMulAt(pos), L.defense);   // v204 E 바위 요새 자리면 벽 체력 +50%
+        health.InitStats(L.hp, L.defense);   // v209 거점 벽 체력 보너스 없앰
         if (bodyMat != null) bodyMat.mainTexture = WallTexture(lv);
         TowerStatusBar.Attach(body, null);
         if (animate) StartCoroutine(DropIn());
